@@ -1,0 +1,208 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  getOffers,
+  getProductsByIds,
+  getStore,
+  type Offer,
+  type Product,
+} from "@/lib/api";
+import {
+  bundleOriginalTotal,
+  isOfferRunning,
+  offerDealLabel,
+  offerHref,
+  offerTypeLabel,
+} from "@/lib/offers";
+import { getLocale, getT } from "@/lib/i18n/server";
+import type { Translate } from "@/lib/i18n/messages";
+import { formatPrice } from "@/lib/format";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import SafeImage from "@/components/SafeImage";
+import OfferCountdown from "@/components/offers/OfferCountdown";
+import JsonLd from "@/components/JsonLd";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { siteUrl } from "@/lib/site";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [store, offers, locale, t] = await Promise.all([
+    getStore(),
+    getOffers()
+      .then((o) => o.items)
+      .catch(() => []),
+    getLocale(),
+    getT(),
+  ]);
+  const running = offers.filter((o) => isOfferRunning(o));
+  return pageMetadata({
+    store,
+    locale,
+    title: t("offers.title"),
+    description:
+      running.length > 0
+        ? t("offers.metaCount", {
+            n: running.length,
+            store: store.name,
+            names: running.map((o) => o.name).join(t("common.listSeparator")),
+          })
+        : t("offers.metaDefault", { store: store.name }),
+    path: "/offers",
+    // Share preview shows the current offer posters
+    images: running.map((o) => o.image_url),
+    imageAlt: t("offers.title"),
+  });
+}
+
+export default async function OffersPage() {
+  const [store, offers, t] = await Promise.all([getStore(), getOffers(), getT()]);
+
+  // One catalogue lookup for the products of every offer
+  const allIds = [...new Set(offers.items.flatMap((o) => o.product_ids))];
+  const products = await getProductsByIds(allIds).catch((err) => {
+    console.error(err);
+    return [] as Product[];
+  });
+  const productById = new Map(products.map((p) => [p.id, p]));
+
+  return (
+    <>
+      <Header store={store} variant="solid" />
+
+      <main className="offers-page">
+        <JsonLd
+          data={[
+            breadcrumbJsonLd([
+              [t("nav.home"), "/"],
+              [t("offers.title"), "/offers"],
+            ]),
+            {
+              "@context": "https://schema.org",
+              "@type": "ItemList",
+              name: t("offers.title"),
+              itemListElement: offers.items.map((offer, i) => ({
+                "@type": "ListItem",
+                position: i + 1,
+                name: offer.name,
+                url: siteUrl(offerHref(offer)),
+              })),
+            },
+          ]}
+        />
+        <div className="container">
+          <h1 className="sr-only">{t("offers.title")}</h1>
+          {offers.items.length === 0 ? (
+            <div className="shop__empty">
+              <p>{t("offers.empty")}</p>
+              <Link href="/shop" className="btn btn--outline">
+                {t("common.browseShop")}
+              </Link>
+            </div>
+          ) : (
+            <div className="offers-grid">
+              {offers.items.map((offer) => (
+                <OfferCard
+                  key={offer.id}
+                  offer={offer}
+                  t={t}
+                  products={offer.product_ids
+                    .map((id) => productById.get(id))
+                    .filter((p): p is Product => Boolean(p))}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+
+      <Footer store={store} />
+    </>
+  );
+}
+
+function OfferCard({
+  offer,
+  products,
+  t,
+}: {
+  offer: Offer;
+  products: Product[];
+  t: Translate;
+}) {
+  const deal = offerDealLabel(offer, t);
+  const originalTotal = bundleOriginalTotal(offer, products);
+  const showSummary = offer.summary && offer.summary !== offer.name;
+
+  return (
+    <article id={`offer-${offer.id}`} className="offer-card">
+      <Link href={offerHref(offer)} className="offer-card__media" aria-label={offer.name}>
+        {offer.image_url ? (
+          <SafeImage
+            src={offer.image_url}
+            alt={offer.name}
+            fill
+            skeleton
+            sizes="(max-width: 600px) 100vw, 420px"
+            className="offer-card__img"
+          />
+        ) : (
+          <span className="safe-img__fallback" aria-hidden />
+        )}
+        <span className="offer-type offer-card__type">{offerTypeLabel(offer.offer_type, t)}</span>
+      </Link>
+
+      <div className="offer-card__body">
+        <h2 className="offer-card__name">
+          <Link href={offerHref(offer)}>{offer.name}</Link>
+        </h2>
+        {showSummary && <p className="offer-card__summary">{offer.summary}</p>}
+        {offer.description && <p className="offer-card__desc">{offer.description}</p>}
+
+        {deal && (
+          <p className="offer-card__deal">
+            <span className="offer-card__deal-value">{deal}</span>
+            {originalTotal && (
+              <span className="offer-card__deal-was">
+                {t("offers.instead")} <del>{formatPrice(originalTotal)}</del>
+              </span>
+            )}
+          </p>
+        )}
+
+        <OfferCountdown startsAt={offer.starts_at} endsAt={offer.ends_at} />
+
+        {products.length > 0 && (
+          <ul className="offer-card__products">
+            {products.map((product) => (
+              <li key={product.id}>
+                <Link href={`/product/${product.slug}`} className="offer-product">
+                  <span className="offer-product__thumb">
+                    {product.image_url && (
+                      <SafeImage
+                        src={product.image_url}
+                        alt=""
+                        fill
+                        sizes="48px"
+                        className="offer-product__img"
+                      />
+                    )}
+                  </span>
+                  <span className="offer-product__name" dir="auto" title={product.name}>
+                    {product.name}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="offer-card__actions">
+          <Link href={offerHref(offer)} className="btn btn--outline offer-card__details">
+            {t("offers.details")}
+          </Link>
+        </div>
+      </div>
+      <span className="shine" aria-hidden />
+    </article>
+  );
+}
