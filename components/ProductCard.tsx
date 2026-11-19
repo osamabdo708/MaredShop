@@ -53,6 +53,7 @@ export default function ProductCard({
   const badge = discountLabel(product);
   const whatsapp = store.channels?.buy_now?.whatsapp;
   const telegram = store.channels?.buy_now?.telegram;
+  const channels = { whatsapp: whatsapp ?? null, telegram: telegram ?? null };
   const href = `/product/${product.slug}`;
 
   return (
@@ -128,10 +129,7 @@ export default function ProductCard({
 
         <PriceBlock product={product} />
 
-        <ProductCardActions
-          product={product}
-          channels={{ whatsapp: whatsapp ?? null, telegram: telegram ?? null }}
-        />
+        <ProductCardActions product={product} channels={channels} />
       </div>
     </article>
   );

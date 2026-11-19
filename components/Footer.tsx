@@ -10,6 +10,7 @@ import {
   HomeIcon,
   InstagramIcon,
   LocationIcon,
+  TikTokIcon,
   MailIcon,
   PercentIcon,
   PhoneIcon,
@@ -23,6 +24,7 @@ import {
 const SOCIAL_ICONS = [
   { key: "facebook", label: "common.facebook", Icon: FacebookIcon },
   { key: "instagram", label: "common.instagram", Icon: InstagramIcon },
+  { key: "tiktok", label: "common.tiktok", Icon: TikTokIcon },
 ] as const;
 
 const QUICK_LINKS = [
@@ -177,26 +179,59 @@ export default async function Footer({ store }: { store: Store }) {
       </div>
 
       <div className="container footer__bottom">
-        <span>
-          © {new Date().getFullYear()} {new URL(SITE_URL).host}
-        </span>
-        <a
-          href="https://mared.site/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="powered-by"
-          dir="ltr"
-        >
-          Powered by Mared
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://i.ibb.co/VYRFszG1/Picsart-26-04-08-12-38-30-475.png"
-            alt=""
-            width={22}
-            height={22}
-            className="powered-by__icon"
-          />
-        </a>
+        <div className="footer__legal">
+          <span>
+            © {new Date().getFullYear()} {new URL(SITE_URL).host}
+          </span>
+          <a
+            href="https://mared.site/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="powered-by"
+            dir="ltr"
+          >
+            Powered by Mared
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="https://i.ibb.co/VYRFszG1/Picsart-26-04-08-12-38-30-475.png"
+              alt=""
+              width={22}
+              height={22}
+              className="powered-by__icon"
+            />
+          </a>
+        </div>
+        <p className="footer__pay">
+          {store.electronic_payment_activated && (
+            <>
+              <span className="footer__pay-method">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="https://cdn-icons-png.flaticon.com/512/16174/16174514.png"
+                  alt=""
+                  width={56}
+                  height={36}
+                  className="footer__pay-icon"
+                />
+                {t("footer.cardPayment")}
+              </span>
+              <span className="footer__pay-sep" aria-hidden>
+                |
+              </span>
+            </>
+          )}
+          <span className="footer__pay-method">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="https://cdn-icons-png.flaticon.com/512/9400/9400233.png"
+              alt=""
+              width={36}
+              height={36}
+              className="footer__pay-icon footer__pay-icon--cash"
+            />
+            {t("footer.cashOnDelivery")}
+          </span>
+        </p>
       </div>
     </footer>
   );

@@ -6,7 +6,13 @@ import { BagIcon } from "@/components/icons";
 import { useCart } from "./CartProvider";
 import { useI18n } from "@/components/I18nProvider";
 
-export default function AddToCartButton({ product }: { product: Product }) {
+export default function AddToCartButton({
+  product,
+  className,
+}: {
+  product: Product;
+  className?: string;
+}) {
   const { addItem } = useCart();
   const { t } = useI18n();
   const [added, setAdded] = useState(false);
@@ -25,14 +31,17 @@ export default function AddToCartButton({ product }: { product: Product }) {
   return (
     <button
       type="button"
-      className="product-card__cart"
+      className={["product-card__cart", className].filter(Boolean).join(" ")}
       disabled={!product.in_stock}
       onClick={() => {
         addItem({
           id: product.id,
+          productId: product.id,
           slug: product.slug,
           name: product.name,
           price,
+          listPrice: product.price,
+          categoryId: product.category?.id ?? null,
           image_url: product.image_url,
         });
         setAdded(true);

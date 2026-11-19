@@ -4,10 +4,10 @@ import { useState } from "react";
 import type { ProductDetail } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import SafeImage from "@/components/SafeImage";
-import { BagIcon, TelegramIcon, WhatsAppIcon } from "@/components/icons";
+import { BagIcon } from "@/components/icons";
 import { useCart } from "@/components/cart/CartProvider";
 import type { VariantSelection } from "./useVariantSelection";
-import { siteUrl } from "@/lib/site";
+import NotifyChannelButtons from "./NotifyChannelButtons";
 import { useI18n } from "@/components/I18nProvider";
 
 export type Channels = { whatsapp: string | null; telegram: string | null };
@@ -19,11 +19,14 @@ export default function ProductPurchase({
   selection,
   channels,
   onAdded,
+  allowNotify = false,
 }: {
   product: ProductDetail;
   selection: VariantSelection;
   channels: Channels;
   onAdded?: () => void;
+  /** Product page only — listing cards keep "unavailable", no notify */
+  allowNotify?: boolean;
 }) {
   const { addItem } = useCart();
   const { t } = useI18n();
@@ -52,24 +55,41 @@ export default function ProductPurchase({
   const qty = Math.min(quantity, maxQty);
   const missing = hasVariants && !variant;
 
-  const orderText = [
-    `مرحباً، أرغب بشراء: ${product.name}`,
-    label,
-    `الكمية: ${qty}`,
-    siteUrl(`/product/${product.slug}`),
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const showNotify =
+    allowNotify &&
+    (!hasVariants
+      ? !product.in_stock || product.stock <= 0
+      : variant
+        ? !variant.in_stock || variant.stock <= 0
+        : !product.variants.some((v) => v.in_stock && v.stock > 0));
+  const notifyVariantLabel =
+    variant && hasVariants
+      ? product.options
+          .map((o, i) => (selected[i] ? `${o.name}: ${selected[i]}` : null))
+          .filter(Boolean)
+          .join(" / ")
+      : null;
 
   function addToCart() {
     if (!canBuy) return;
+    const selected_variants: Record<string, string> = {};
+    if (hasVariants) {
+      product.options.forEach((option, i) => {
+        const value = selected[i];
+        if (value) selected_variants[option.name] = value;
+      });
+    }
     addItem(
       {
         id: variant ? `${product.id}:${variant.id}` : product.id,
+        productId: product.id,
         slug: product.slug,
         name: label ? `${product.name} (${label})` : product.name,
         price: finalPrice,
+        listPrice: price,
+        categoryId: product.category?.id ?? null,
         image_url: variant?.image_url ?? product.image_url,
+        selected_variants: Object.keys(selected_variants).length ? selected_variants : undefined,
       },
       qty,
     );
@@ -141,7 +161,7 @@ export default function ProductPurchase({
           </div>
         ))}
 
-      {missing && product.in_stock && (
+      {missing && product.in_stock && !showNotify && (
         <p className="pdp__hint">
           {t("product.pleaseChoose", {
             options: product.options.map((o) => o.name).join(t("product.and")),
@@ -149,99 +169,65 @@ export default function ProductPurchase({
         </p>
       )}
 
-      {canBuy && (
-        <div className="pdp__qty">
-          <span className="pdp__option-name">{t("product.quantity")}</span>
-          <div className="qty">
+      {showNotify ? (
+        <>
+          <NotifyChannelButtons
+            productName={product.name}
+            productId={product.id}
+            productUrl={product.url}
+            variantLabel={notifyVariantLabel}
+            channels={channels}
+          />
+          {hasVariants && !variant && (
+            <p className="pdp__hint">{t("notify.pickHint")}</p>
+          )}
+        </>
+      ) : (
+        <>
+          {canBuy && (
+            <div className="pdp__qty">
+              <span className="pdp__option-name">{t("product.quantity")}</span>
+              <div className="qty">
+                <button
+                  type="button"
+                  onClick={() => setQuantity(Math.min(maxQty, qty + 1))}
+                  disabled={qty >= maxQty}
+                  aria-label={t("common.increase")}
+                >
+                  +
+                </button>
+                <span className="qty__value">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity(Math.max(1, qty - 1))}
+                  disabled={qty <= 1}
+                  aria-label={t("common.decrease")}
+                >
+                  −
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="pdp__actions">
             <button
               type="button"
-              onClick={() => setQuantity(Math.min(maxQty, qty + 1))}
-              disabled={qty >= maxQty}
-              aria-label={t("common.increase")}
+              className="product-card__cart pdp__cart"
+              onClick={addToCart}
+              disabled={!canBuy}
             >
-              +
-            </button>
-            <span className="qty__value">{qty}</span>
-            <button
-              type="button"
-              onClick={() => setQuantity(Math.max(1, qty - 1))}
-              disabled={qty <= 1}
-              aria-label={t("common.decrease")}
-            >
-              −
+              <BagIcon size={20} />
+              {!inStock
+                ? t("product.unavailable")
+                : missing
+                  ? t("product.chooseOptionsFirst")
+                  : added
+                    ? t("product.added")
+                    : t("product.addToCart")}
             </button>
           </div>
-        </div>
+        </>
       )}
-
-      <div className="pdp__actions">
-        <button
-          type="button"
-          className="product-card__cart pdp__cart"
-          onClick={addToCart}
-          disabled={!canBuy}
-        >
-          <BagIcon size={20} />
-          {!inStock
-            ? t("product.unavailable")
-            : missing
-              ? t("product.chooseOptionsFirst")
-              : added
-                ? t("product.added")
-                : t("product.addToCart")}
-        </button>
-
-        {inStock && (channels.whatsapp || channels.telegram) && (
-          <div className="product-card__buy">
-            {channels.whatsapp && (
-              <BuyLink
-                href={`https://wa.me/${channels.whatsapp}?text=${encodeURIComponent(orderText)}`}
-                disabled={!canBuy}
-                className="buy-btn--whatsapp"
-              >
-                <WhatsAppIcon size={18} />
-                {t("product.buyWhatsapp")}
-              </BuyLink>
-            )}
-            {channels.telegram && (
-              <BuyLink
-                href={`https://t.me/${channels.telegram}`}
-                disabled={!canBuy}
-                className="buy-btn--telegram"
-              >
-                <TelegramIcon size={18} />
-                {t("product.buyTelegram")}
-              </BuyLink>
-            )}
-          </div>
-        )}
-      </div>
     </>
-  );
-}
-
-// External order link that turns into a disabled button until it can be used
-function BuyLink({
-  href,
-  disabled,
-  className,
-  children,
-}: {
-  href: string;
-  disabled: boolean;
-  className: string;
-  children: React.ReactNode;
-}) {
-  if (disabled) {
-    return (
-      <button type="button" className={`buy-btn ${className}`} disabled>
-        {children}
-      </button>
-    );
-  }
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`buy-btn ${className}`}>
-      {children}
-    </a>
   );
 }

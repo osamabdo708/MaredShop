@@ -21,7 +21,8 @@ import BrandsSection from "@/components/home/BrandsSection";
 import ProductSection from "@/components/home/ProductSection";
 import OffersSection from "@/components/home/OffersSection";
 import PostsSection from "@/components/home/PostsSection";
-import { BannerSlider, BottomBanner, InlineBanners } from "@/components/home/Banners";
+import { BannerSlider, BottomBanner, InlineBanners, popupBanner } from "@/components/home/Banners";
+import PopupBanner from "@/components/home/PopupBanner";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 const RAIL_SIZE = 12;
@@ -74,6 +75,7 @@ export default async function HomePage() {
       products: (await orNull(getProducts({ category_id: category.id, limit: RAIL_SIZE })))?.items ?? [],
     })),
   );
+  const popup = banners ? popupBanner(banners.items) : null;
 
   return (
     <>
@@ -104,10 +106,11 @@ export default async function HomePage() {
             ],
           }}
         />
+        {popup && <PopupBanner banner={popup} />}
         <Hero store={store} />
 
         <div id="explore">
-          {offers && <OffersSection offers={offers.items} store={store} />}
+          {offers && <OffersSection offers={offers.items} />}
 
           {posts && <PostsSection posts={posts.items} />}
 

@@ -9,6 +9,7 @@ import {
   type Product,
 } from "@/lib/api";
 import { isOfferRunning, offerHref } from "@/lib/offers";
+import { previewImageUrl } from "@/lib/media";
 import { buildShopHref } from "@/lib/shop-href";
 import { siteUrl } from "@/lib/site";
 import { availablePolicies } from "@/lib/policies";
@@ -41,13 +42,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.3,
     })),
-    ...offers.filter((o) => isOfferRunning(o)).map((offer) => ({
-      url: siteUrl(offerHref(offer)),
-      lastModified: new Date(offer.updated_at),
-      changeFrequency: "weekly" as const,
-      priority: 0.8,
-      images: offer.image_url ? [offer.image_url] : undefined,
-    })),
+    ...offers.filter((o) => isOfferRunning(o)).map((offer) => {
+      const image = previewImageUrl(offer);
+      return {
+        url: siteUrl(offerHref(offer)),
+        lastModified: new Date(offer.updated_at),
+        changeFrequency: "weekly" as const,
+        priority: 0.8,
+        images: image ? [image] : undefined,
+      };
+    }),
     ...categories
       .filter((c) => c.product_count > 0)
       .map((c) => ({

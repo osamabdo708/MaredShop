@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOffers, getProduct, getRelatedProducts, getStore, type Offer } from "@/lib/api";
+import { resolveMedia } from "@/lib/media";
 import {
   isOfferRunning,
   offerDealLabel,
@@ -13,9 +14,11 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { buildShopHref } from "@/lib/shop-href";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import MediaView from "@/components/MediaView";
 import SafeImage from "@/components/SafeImage";
 import Stars from "@/components/Stars";
 import ProductView from "@/components/product/ProductView";
+import ProductShare from "@/components/product/ProductShare";
 import ProductDescription from "@/components/product/ProductDescription";
 import ProductReviews from "@/components/product/ProductReviews";
 import ProductSection from "@/components/home/ProductSection";
@@ -208,6 +211,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                     ({t("product.reviewsCount", { n: product.rating.count })})
                   </span>
                 </a>
+                <ProductShare name={product.name} storeName={store.name} slug={product.slug} />
               </div>
             }
             details={
@@ -216,15 +220,15 @@ export default async function ProductPage({ params }: { params: Params }) {
                   {productOffers.length > 0 && (
                     <div className="pdp__offers">
                       <h2 className="pdp-section-title">{t("product.inOffer")}</h2>
-                      {productOffers.map((offer) => (
+                      {productOffers.map((offer) => {
+                        const offerMedia = resolveMedia(offer);
+                        return (
                         <Link key={offer.id} href={offerHref(offer)} className="pdp-offer">
                           <span className="pdp-offer__media">
-                            {offer.image_url ? (
-                              <SafeImage
-                                src={offer.image_url}
+                            {offerMedia ? (
+                              <MediaView
+                                media={offerMedia}
                                 alt={offer.name}
-                                fill
-                                skeleton
                                 sizes="(max-width: 900px) 100vw, 560px"
                                 className="pdp-offer__img"
                               />
@@ -249,7 +253,8 @@ export default async function ProductPage({ params }: { params: Params }) {
                           </span>
                           <span className="shine" aria-hidden />
                         </Link>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                   {product.description && (

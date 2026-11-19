@@ -12,13 +12,17 @@ import {
   isOfferRunning,
   offerDealLabel,
   offerHref,
+  offerListedIds,
+  offerProductIds,
   offerTypeLabel,
 } from "@/lib/offers";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { Translate } from "@/lib/i18n/messages";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, previewText } from "@/lib/format";
+import { mediaRatioStyle, previewImageUrl, resolveMedia } from "@/lib/media";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import MediaView from "@/components/MediaView";
 import SafeImage from "@/components/SafeImage";
 import OfferCountdown from "@/components/offers/OfferCountdown";
 import JsonLd from "@/components/JsonLd";
@@ -49,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
         : t("offers.metaDefault", { store: store.name }),
     path: "/offers",
     // Share preview shows the current offer posters
-    images: running.map((o) => o.image_url),
+    images: running.map((o) => previewImageUrl(o)),
     imageAlt: t("offers.title"),
   });
 }
@@ -58,7 +62,7 @@ export default async function OffersPage() {
   const [store, offers, t] = await Promise.all([getStore(), getOffers(), getT()]);
 
   // One catalogue lookup for the products of every offer
-  const allIds = [...new Set(offers.items.flatMap((o) => o.product_ids))];
+  const allIds = [...new Set(offers.items.flatMap(offerProductIds))];
   const products = await getProductsByIds(allIds).catch((err) => {
     console.error(err);
     return [] as Product[];
@@ -105,7 +109,7 @@ export default async function OffersPage() {
                   key={offer.id}
                   offer={offer}
                   t={t}
-                  products={offer.product_ids
+                  products={offerListedIds(offer)
                     .map((id) => productById.get(id))
                     .filter((p): p is Product => Boolean(p))}
                 />
@@ -131,17 +135,31 @@ function OfferCard({
 }) {
   const deal = offerDealLabel(offer, t);
   const originalTotal = bundleOriginalTotal(offer, products);
-  const showSummary = offer.summary && offer.summary !== offer.name;
+  const summary = previewText(
+    offer.summary && offer.summary !== offer.name && offer.summary !== deal ? offer.summary : null,
+    140,
+  );
+  const description = previewText(
+    offer.description && offer.description !== offer.summary && offer.description !== offer.name
+      ? offer.description
+      : null,
+    140,
+  );
+
+  const media = resolveMedia(offer);
 
   return (
     <article id={`offer-${offer.id}`} className="offer-card">
-      <Link href={offerHref(offer)} className="offer-card__media" aria-label={offer.name}>
-        {offer.image_url ? (
-          <SafeImage
-            src={offer.image_url}
+      <Link
+        href={offerHref(offer)}
+        className="offer-card__media"
+        aria-label={offer.name}
+        style={media ? mediaRatioStyle(media.ratio) : undefined}
+      >
+        {media ? (
+          <MediaView
+            media={media}
             alt={offer.name}
-            fill
-            skeleton
             sizes="(max-width: 600px) 100vw, 420px"
             className="offer-card__img"
           />
@@ -155,8 +173,8 @@ function OfferCard({
         <h2 className="offer-card__name">
           <Link href={offerHref(offer)}>{offer.name}</Link>
         </h2>
-        {showSummary && <p className="offer-card__summary">{offer.summary}</p>}
-        {offer.description && <p className="offer-card__desc">{offer.description}</p>}
+        {summary && <p className="offer-card__summary">{summary}</p>}
+        {description && description !== summary && <p className="offer-card__desc">{description}</p>}
 
         {deal && (
           <p className="offer-card__deal">
@@ -172,28 +190,32 @@ function OfferCard({
         <OfferCountdown startsAt={offer.starts_at} endsAt={offer.ends_at} />
 
         {products.length > 0 && (
-          <ul className="offer-card__products">
-            {products.map((product) => (
-              <li key={product.id}>
-                <Link href={`/product/${product.slug}`} className="offer-product">
-                  <span className="offer-product__thumb">
-                    {product.image_url && (
-                      <SafeImage
-                        src={product.image_url}
-                        alt=""
-                        fill
-                        sizes="48px"
-                        className="offer-product__img"
-                      />
-                    )}
-                  </span>
-                  <span className="offer-product__name" dir="auto" title={product.name}>
-                    {product.name}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div
+            className={`offer-card__products-wrap${products.length > 5 ? " offer-card__products-wrap--fade" : ""}`}
+          >
+            <ul className="offer-card__products">
+              {products.slice(0, 5).map((product) => (
+                <li key={product.id}>
+                  <Link href={`/product/${product.slug}`} className="offer-product">
+                    <span className="offer-product__thumb">
+                      {product.image_url && (
+                        <SafeImage
+                          src={product.image_url}
+                          alt=""
+                          fill
+                          sizes="48px"
+                          className="offer-product__img"
+                        />
+                      )}
+                    </span>
+                    <span className="offer-product__name" dir="auto" title={product.name}>
+                      {product.name}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         <div className="offer-card__actions">

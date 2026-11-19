@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SearchIcon } from "./icons";
 import { useI18n } from "@/components/I18nProvider";
+import { startPageTransition } from "@/components/PageLoader";
 
 const SHOP_PATH = "/shop";
 const DEBOUNCE_MS = 250;
@@ -63,6 +64,7 @@ export default function HeaderSearch() {
   function goToShop() {
     if (onShop) return;
     focusOnNextMount = true;
+    startPageTransition();
     router.push(SHOP_PATH);
   }
 

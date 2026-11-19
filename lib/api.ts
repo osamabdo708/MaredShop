@@ -14,6 +14,11 @@ export type SocialLink = {
   name: string;
 };
 
+export type FreeShipping = {
+  enabled: boolean;
+  min_order: number;
+};
+
 export type Store = {
   slug: string;
   name: string;
@@ -31,12 +36,18 @@ export type Store = {
   returns_and_exchange?: string | null;
   privacy_policy?: string | null;
   terms_and_conditions?: string | null;
+  free_shipping?: FreeShipping | null;
+  electronic_payment_activated?: boolean;
   channels: {
     buy_now?: {
       whatsapp?: string | null;
       telegram?: string | null;
     };
-    social?: Record<string, SocialLink | undefined>;
+    social?: {
+      facebook?: SocialLink;
+      instagram?: SocialLink;
+      tiktok?: SocialLink;
+    } & Record<string, SocialLink | undefined>;
   } | null;
 };
 
@@ -185,13 +196,62 @@ export function getBrands(slug: string = STORE_SLUG) {
   return apiGet<{ items: Brand[] }>(`/${slug}/brands`);
 }
 
-export type OfferType = "product_discount" | "buy_x_get_y" | "bundle";
+export type OfferType = "product_discount" | "buy_x_get_y" | "bundle" | "wholesale";
+export type BxgyMode = "same" | "pool" | "cross";
+export type BundleMode = "set" | "pool";
 
 export type OfferItem = {
   product_id: string;
   qty: number;
-  name: string;
+  name: string | null;
 };
+
+export type WholesaleBreak = {
+  qty: number;
+  unit_price: number;
+  total_price: number;
+  kind: "unit";
+};
+
+export type WholesaleItem = {
+  product_id: string;
+  name: string | null;
+  breaks: WholesaleBreak[];
+};
+
+export type ProductDiscountRecipe = {
+  type: "product_discount";
+  discount_type: "percentage" | "fixed" | null;
+  discount_value: number | null;
+  product_ids: string[];
+};
+
+export type BuyXGetYRecipe = {
+  type: "buy_x_get_y";
+  mode: BxgyMode;
+  buy_qty: number | null;
+  get_qty: number | null;
+  product_ids: string[];
+  buy_items: OfferItem[];
+  get_items: OfferItem[];
+};
+
+export type BundleRecipe = {
+  type: "bundle";
+  mode: BundleMode;
+  bundle_qty: number | null;
+  bundle_price: number | null;
+  product_ids: string[];
+  bundle_items: OfferItem[];
+};
+
+export type WholesaleRecipe = {
+  type: "wholesale";
+  product_ids: string[];
+  items: WholesaleItem[];
+};
+
+export type OfferRecipe = ProductDiscountRecipe | BuyXGetYRecipe | BundleRecipe | WholesaleRecipe;
 
 export type Offer = {
   id: string;
@@ -203,10 +263,19 @@ export type Offer = {
   starts_at: string | null;
   ends_at: string | null;
   image_url: string | null;
+  media_url?: string | null;
+  media_type?: "image" | "video" | null;
+  media_ratio?: "1:1" | "2:3" | "3:2" | string | null;
+  media?: {
+    url: string;
+    type: "image" | "video";
+    ratio: "1:1" | "2:3" | "3:2" | string;
+  } | null;
   url: string;
   summary: string | null;
   product_ids: string[];
   category_ids: string[];
+  recipe?: OfferRecipe | null;
   discount_type: "percentage" | "fixed" | null;
   discount_value: number | null;
   buy_qty: number | null;
@@ -216,6 +285,7 @@ export type Offer = {
   buy_items: OfferItem[];
   get_items: OfferItem[];
   bundle_items: OfferItem[];
+  quantity_price_items?: WholesaleItem[];
   created_at: string;
   updated_at: string;
 };
@@ -242,7 +312,14 @@ export type PostProduct = {
 export type Post = {
   id: string;
   image_url: string | null;
-  media_type: "image" | "video";
+  media_url?: string | null;
+  media_type?: "image" | "video" | null;
+  media_ratio?: "1:1" | "2:3" | "3:2" | string | null;
+  media?: {
+    url: string;
+    type: "image" | "video";
+    ratio: "1:1" | "2:3" | "3:2" | string;
+  } | null;
   caption: string | null;
   caption_preview: string | null;
   extra_details: unknown;
@@ -262,7 +339,15 @@ export function getPosts(limit = 24, slug: string = STORE_SLUG) {
   return apiGet<{ items: Post[] }>(`/${slug}/posts?limit=${limit}`, 60);
 }
 
-export type BannerPlacement = "hero" | "slider" | "inline" | "bottom";
+export type BannerPlacement = "hero" | "slider" | "inline" | "bottom" | "popup";
+
+export type BannerLinkType = "none" | "brand" | "category" | "product" | "offer" | "url";
+
+export type BannerLink = {
+  type: BannerLinkType | string;
+  id: string | null;
+  url: string | null;
+};
 
 export type Banner = {
   placement: BannerPlacement;
@@ -272,6 +357,8 @@ export type Banner = {
   side: "right" | "left" | null;
   appears: string;
   page: string;
+  href?: string | null;
+  link?: BannerLink | null;
 };
 
 // Home page banners. The hero placement is not used here: the hero keeps
@@ -372,4 +459,163 @@ export async function getRelatedProducts(product: Product, slug: string = STORE_
     if (related.length === RELATED_LIMIT) break;
   }
   return related;
+}
+
+export type ShippingMethod = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  estimated_days: number | null;
+};
+
+export type CheckoutPaymentMethod = {
+  id: string;
+  name: string;
+  type: "cod" | "electronic" | string;
+};
+
+export type CheckoutOtp = {
+  required: boolean;
+  channel: string;
+  connected: boolean;
+  dial_codes?: string[];
+};
+
+export type CheckoutData = {
+  shipping_methods: ShippingMethod[];
+  payment_methods: CheckoutPaymentMethod[];
+  free_shipping: FreeShipping | null;
+  electronic_payment_activated: boolean;
+  shipping_mode: string;
+  otp?: CheckoutOtp | null;
+};
+
+export function getShippingMethods(slug: string = STORE_SLUG) {
+  return apiGet<{ items: ShippingMethod[] }>(`/${slug}/shipping-methods`, 60);
+}
+
+export function getCheckout(slug: string = STORE_SLUG) {
+  return apiGet<CheckoutData>(`/${slug}/checkout`, 0);
+}
+
+export type CreateOrderItem = {
+  product_id: string;
+  quantity: number;
+  selected_variants?: Record<string, string>;
+  unit_price?: number;
+};
+
+export type CreateOrderInput = {
+  customer_name: string;
+  customer_phone: string;
+  address: string;
+  notes?: string;
+  shipping_method_id: string;
+  payment_method: string;
+  custom_total?: number;
+  offer_note?: string;
+  checkout_token?: string;
+  items: CreateOrderItem[];
+};
+
+export type CreatedOrder = {
+  id: string;
+  order_number: string;
+  customer_name: string;
+  customer_phone: string;
+  address: string;
+  shipping_method: {
+    id: string;
+    name: string;
+    price: number;
+    estimated_days: number | null;
+  } | null;
+  payment_method: {
+    id: string;
+    name: string;
+    type: string;
+  } | null;
+  offer_note: string | null;
+  products_subtotal: number;
+  shipping_price: number;
+  total: number;
+  custom_total_applied?: boolean;
+  status: string;
+  payment_url: string | null;
+};
+
+function apiErrorMessage(json: unknown, fallback: string) {
+  if (!json || typeof json !== "object") return fallback;
+  const rec = json as Record<string, unknown>;
+  for (const key of ["error", "message", "detail"]) {
+    const value = rec[key];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return fallback;
+}
+
+function apiErrorCode(json: unknown) {
+  if (!json || typeof json !== "object") return "";
+  const value = (json as Record<string, unknown>).error;
+  return typeof value === "string" ? value : "";
+}
+
+export class StorefrontError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => null)) as
+    | (ApiResponse<T> & { error?: string; message?: string; checkout_token?: string })
+    | null;
+  const code = apiErrorCode(json) || `http_${res.status}`;
+  if (!res.ok || !json?.success) {
+    throw new StorefrontError(res.status, code, apiErrorMessage(json, `API request failed: ${res.status} ${path}`));
+  }
+  if (json.data != null) return json.data;
+  const { success: _success, error: _error, message: _message, ...rest } = json;
+  return rest as T;
+}
+
+export async function sendCheckoutOtp(phone: string, slug: string = STORE_SLUG) {
+  return apiPost<{ retry_after?: number; expires_in?: number }>(`/${slug}/otp/send`, { phone });
+}
+
+export async function verifyCheckoutOtp(phone: string, code: string, slug: string = STORE_SLUG) {
+  const data = await apiPost<{ checkout_token?: string }>(`/${slug}/otp/verify`, { phone, code });
+  if (!data.checkout_token) {
+    throw new StorefrontError(400, "checkout_token_invalid", "checkout_token_invalid");
+  }
+  return data.checkout_token;
+}
+
+export async function createOrder(input: CreateOrderInput, slug: string = STORE_SLUG) {
+  const data = await apiPost<CreatedOrder>(`/${slug}/orders`, input);
+  if (!data?.id && !data?.order_number) {
+    throw new StorefrontError(500, "order_failed", "order_failed");
+  }
+  return data;
+}
+
+/** Shipping is free when the store enabled it and the product total reaches min_order. */
+export function shippingFeeFor(
+  method: ShippingMethod | null | undefined,
+  productsSubtotal: number,
+  free: FreeShipping | null | undefined,
+) {
+  if (!method) return 0;
+  if (free?.enabled && productsSubtotal >= free.min_order) return 0;
+  return method.price;
 }

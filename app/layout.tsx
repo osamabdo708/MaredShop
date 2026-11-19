@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { Suspense, type CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
 import { Tajawal } from "next/font/google";
 import { getOffers, getStore, type Offer } from "@/lib/api";
@@ -8,6 +8,7 @@ import { OG_LOCALE, metaDescription } from "@/lib/seo";
 import CartProvider from "@/components/cart/CartProvider";
 import CartDrawer from "@/components/cart/CartDrawer";
 import FloatingActions from "@/components/FloatingActions";
+import PageLoader from "@/components/PageLoader";
 import I18nProvider from "@/components/I18nProvider";
 import { getLocale } from "@/lib/i18n/server";
 import { dirOf } from "@/lib/i18n/messages";
@@ -97,12 +98,15 @@ export default async function RootLayout({
     <html lang={locale} dir={dirOf(locale)}>
       <body className={tajawal.variable} style={themeVars}>
         <I18nProvider locale={locale}>
-          <CartProvider>
+          <CartProvider offers={running}>
             <OfferProductsProvider productIds={offerProducts} categoryIds={offerCategories}>
               {children}
             </OfferProductsProvider>
-            <CartDrawer channels={channels} />
+            <CartDrawer />
             <FloatingActions channels={channels} />
+            <Suspense fallback={null}>
+              <PageLoader logoUrl={store.logo_url} storeName={store.name} />
+            </Suspense>
           </CartProvider>
         </I18nProvider>
       </body>

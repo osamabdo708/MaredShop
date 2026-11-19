@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProductSort } from "@/lib/api";
 import { useI18n } from "@/components/I18nProvider";
+import { startPageTransition } from "@/components/PageLoader";
 
 // Sort options as radio buttons; picking one navigates to that sort
 export default function SortSelect({
@@ -35,6 +36,7 @@ export default function SortSelect({
             checked={selected === o.value}
             onChange={() => {
               setSelected(o.value);
+              startPageTransition();
               router.push(hrefs[o.value], { scroll: false });
             }}
             className="sort-radio__input"

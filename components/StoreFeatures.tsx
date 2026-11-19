@@ -1,5 +1,6 @@
 import type { Store } from "@/lib/api";
-import { BadgeStarIcon, HeadsetIcon, ShieldCheckIcon, TruckIcon } from "./icons";
+import { formatPrice } from "@/lib/format";
+import { BadgeStarIcon, GiftIcon, HeadsetIcon, ShieldCheckIcon, TruckIcon } from "./icons";
 import { getT } from "@/lib/i18n/server";
 
 // `onMedia` gives the card the hero's glass look
@@ -11,7 +12,20 @@ export default async function StoreFeatures({
   onMedia?: boolean;
 }) {
   const t = await getT();
+  const freeShipping = store.free_shipping?.enabled ? store.free_shipping : null;
   const features = [
+    ...(freeShipping
+      ? [
+          {
+            Icon: GiftIcon,
+            title: t("features.freeShipping"),
+            text:
+              freeShipping.min_order > 0
+                ? t("features.freeShippingFrom", { price: formatPrice(freeShipping.min_order) })
+                : t("features.freeShippingAll"),
+          },
+        ]
+      : []),
     {
       Icon: TruckIcon,
       title: t("features.shipping"),

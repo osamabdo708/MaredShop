@@ -83,7 +83,7 @@ export default function ProductView({
       {/* Info & purchase */}
       <div className="pdp__info">
         {header}
-        <ProductPurchase product={product} selection={selection} channels={channels} />
+        <ProductPurchase product={product} selection={selection} channels={channels} allowNotify />
         {details}
       </div>
     </div>

@@ -16,6 +16,26 @@ export function TelegramIcon({ size = 20, className }: IconProps) {
   );
 }
 
+export function BellIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10 21a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
 export function BagIcon({ size = 20, className }: IconProps) {
   return (
     <svg
@@ -73,6 +93,22 @@ export function FacebookIcon({ size = 20, className }: IconProps) {
   );
 }
 
+export function TikTokIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.7.2 2.89 2.89 0 0 1 2.8-2.94c.28 0 .56.04.82.13v-3.5a6.37 6.37 0 0 0-1-.08A6.34 6.34 0 0 0 3.16 15.3 6.34 6.34 0 0 0 16.02 9.3V8.73a8.18 8.18 0 0 0 4.75 1.5V6.78a4.84 4.84 0 0 1-1.18-.09Z" />
+    </svg>
+  );
+}
+
+export function XIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M18.244 2H21.5l-7.5 8.57L22.5 22h-6.59l-5.16-6.74L4.76 22H1.5l8.02-9.16L1.25 2h6.76l4.66 6.17L18.244 2Zm-1.16 18.06h1.8L7.01 3.86H5.08l12 16.2Z" />
+    </svg>
+  );
+}
+
 export function InstagramIcon({ size = 20, className }: IconProps) {
   return (
     <svg
@@ -114,6 +150,14 @@ export function LocationIcon({ size = 20, className }: IconProps) {
   );
 }
 
+export function GiftIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M9.5 3.2c.8 0 1.6.4 2.5 1.4.9-1 1.7-1.4 2.5-1.4A3.2 3.2 0 0 1 17.7 6.5c0 1-.5 1.8-1.5 2.5H20a1 1 0 0 1 1 1V12H3V10a1 1 0 0 1 1-1h3.8C6.8 8.3 6.3 7.5 6.3 6.5A3.2 3.2 0 0 1 9.5 3.2Zm0 1.6A1.6 1.6 0 0 0 8 6.5c0 .6.4 1 1.3 1.5h2.2C10.3 6.8 9.8 5.4 9.5 4.8Zm5 0c-.3.6-.8 2-2 3.2h2.2c.9-.5 1.3-.9 1.3-1.5a1.6 1.6 0 0 0-1.5-1.7ZM3 13h8.2v8H4.5A1.5 1.5 0 0 1 3 19.5V13Zm9.8 0H21v6.5a1.5 1.5 0 0 1-1.5 1.5h-6.7v-8Z" />
+    </svg>
+  );
+}
+
 export function TruckIcon({ size = 20, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
@@ -127,6 +171,22 @@ export function ShieldCheckIcon({ size = 20, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
       <path d="M11.4 1.7a1.5 1.5 0 0 1 1.2 0l7.5 3.2A1.5 1.5 0 0 1 21 6.3V11c0 5.2-3.6 9.8-8.6 11.2a1.5 1.5 0 0 1-.8 0C6.6 20.8 3 16.2 3 11V6.3a1.5 1.5 0 0 1 .9-1.4l7.5-3.2Zm4.8 7.6a1 1 0 0 0-1.4-1.4L11 11.7 9.2 9.9a1 1 0 1 0-1.4 1.4l2.5 2.5a1 1 0 0 0 1.4 0l4.5-4.5Z" />
+    </svg>
+  );
+}
+
+export function CheckCircleIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden>
+      <circle cx="12" cy="12" r="10" fill="currentColor" />
+      <path
+        d="M7.8 12.2 10.4 14.8 16.2 9"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
