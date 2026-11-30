@@ -21,9 +21,11 @@ function findPath(nodes: CategoryNode[], id: string): string[] {
 export default async function CategoryFilter({
   tree,
   params,
+  base,
 }: {
   tree: CategoryNode[];
   params: ShopParams;
+  base: string;
 }) {
   const roots = tree.filter(hasProducts);
   if (roots.length === 0) return null;
@@ -42,7 +44,7 @@ export default async function CategoryFilter({
           return (
             <li key={node.id}>
               <Link
-                href={buildShopHref(params, { category_id: node.id })}
+                href={buildShopHref(params, { category_id: node.id }, base)}
                 className={`filter-link${active ? " filter-link--active" : ""}`}
                 aria-current={active ? "true" : undefined}
                 aria-expanded={children.length > 0 ? open : undefined}
@@ -70,7 +72,7 @@ export default async function CategoryFilter({
       <ul className="filter-list">
         <li>
           <Link
-            href={buildShopHref(params, { category_id: undefined })}
+            href={buildShopHref(params, { category_id: undefined }, base)}
             className={`filter-link${!params.category_id ? " filter-link--active" : ""}`}
           >
             <span className="filter-link__name">{t("shop.allCategories")}</span>

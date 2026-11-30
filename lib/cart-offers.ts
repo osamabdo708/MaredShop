@@ -45,6 +45,8 @@ export type PricedCart<T extends CartPricingItem = CartPricingItem> = {
   savings: number;
   offerNote: string | null;
   appliedNames: string[];
+  /** Each applied offer with what it saved (several offers can apply at once) */
+  appliedSavings: { name: string; savings: number }[];
   nextDeal: CartNextDeal | null;
 };
 
@@ -521,6 +523,7 @@ export function applyCartOffers<T extends CartPricingItem>(items: T[], offers: O
     savings: 0,
     offerNote: null,
     appliedNames: [],
+    appliedSavings: [],
     nextDeal: null,
   };
   if (!items.length) return empty;
@@ -544,6 +547,11 @@ export function applyCartOffers<T extends CartPricingItem>(items: T[], offers: O
   }
 
   const total = money(units.reduce((sum, unit) => sum + unit.charge, 0));
+  const bySummary = new Map<string, number>();
+  for (const plan of applied) {
+    bySummary.set(plan.summary, money((bySummary.get(plan.summary) ?? 0) + plan.savings));
+  }
+  const appliedSavings = [...bySummary].map(([name, saved]) => ({ name, savings: saved }));
   const savings = money(originalTotal - total);
   const appliedNames = [
     ...new Set([
@@ -572,6 +580,7 @@ export function applyCartOffers<T extends CartPricingItem>(items: T[], offers: O
     savings: Math.max(0, savings),
     offerNote,
     appliedNames,
+    appliedSavings,
     nextDeal: nextDealFor(items, running, units),
   };
 }

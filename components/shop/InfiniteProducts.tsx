@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Product, Store } from "@/lib/api";
+import type { Product } from "@/lib/api";
 import { buildShopHref, type ShopParams } from "@/lib/shop-href";
-import { loadMoreProducts } from "@/app/shop/actions";
+import { loadMoreCatalog, loadMoreProducts } from "@/app/store/[store]/shop/actions";
 import ProductCard from "@/components/ProductCard";
 import { useI18n } from "@/components/I18nProvider";
 
@@ -15,14 +15,18 @@ export default function InfiniteProducts({
   initialHasMore,
   total,
   params,
-  store,
+  storeSlug,
+  base,
 }: {
   initialItems: Product[];
   initialPage: number;
   initialHasMore: boolean;
   total: number;
   params: ShopParams;
-  store: Store;
+  /** A store's shop; the marketplace catalog when left out */
+  storeSlug?: string;
+  /** Store path for brand links */
+  base?: string;
 }) {
   const { t } = useI18n();
   const [items, setItems] = useState(initialItems);
@@ -41,7 +45,9 @@ export default function InfiniteProducts({
     setFailed(false);
 
     try {
-      const next = await loadMoreProducts(params, page + 1);
+      const next = storeSlug
+        ? await loadMoreProducts(storeSlug, params, page + 1)
+        : await loadMoreCatalog(params, page + 1);
       setItems((prev) => {
         // Skip anything already shown (the list can shift between requests)
         const seen = new Set(prev.map((p) => p.id));
@@ -56,7 +62,7 @@ export default function InfiniteProducts({
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [hasMore, page, params]);
+  }, [hasMore, page, params, storeSlug]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -80,9 +86,10 @@ export default function InfiniteProducts({
           <ProductCard
             key={product.id}
             product={product}
-            store={store}
             brandHref={
-              product.brand ? buildShopHref(params, { brand_id: product.brand.id }) : null
+              product.brand && base != null
+                ? buildShopHref(params, { brand_id: product.brand.id }, base)
+                : null
             }
           />
         ))}

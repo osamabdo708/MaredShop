@@ -1,3 +1,4 @@
+import { intlLocale } from "@/lib/i18n/messages";
 import type { ProductDetail } from "@/lib/api";
 import ReviewAvatar from "./ReviewAvatar";
 import Stars from "@/components/Stars";
@@ -5,7 +6,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 export default async function ProductReviews({ product }: { product: ProductDetail }) {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const dateFormat = new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en-GB", {
+  const dateFormat = new Intl.DateTimeFormat(intlLocale(locale), {
     day: "numeric",
     month: "long",
     year: "numeric",

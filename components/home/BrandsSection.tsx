@@ -11,15 +11,17 @@ const SECONDS_PER_BRAND = 2.5;
 function BrandCard({
   brand,
   countLabel,
+  base,
   hidden = false,
 }: {
   brand: Brand;
+  base: string;
   countLabel: string;
   hidden?: boolean;
 }) {
   return (
     <Link
-      href={buildShopHref({}, { brand_id: brand.id })}
+      href={buildShopHref({}, { brand_id: brand.id }, base)}
       className="brand-card marquee__item"
       title={brand.name}
       // The duplicate copy is only there to make the loop seamless
@@ -47,7 +49,7 @@ function BrandCard({
   );
 }
 
-export default async function BrandsSection({ brands }: { brands: Brand[] }) {
+export default async function BrandsSection({ brands, base }: { brands: Brand[]; base: string }) {
   const t = await getT();
   const visible = brands.filter((b) => b.product_count > 0);
   if (visible.length === 0) return null;
@@ -57,34 +59,38 @@ export default async function BrandsSection({ brands }: { brands: Brand[] }) {
   } as CSSProperties;
 
   return (
-    <section className="home-section home-section--tinted">
+    <section className="home-section">
       <div className="container">
-        <SectionHeader
-          title={t("home.brands")}
-          subtitle={t("home.brandsSubtitle", { n: visible.length })}
-          href="/shop"
-          linkLabel={t("common.shopAll")}
-        />
-      </div>
+        <div className="brands-panel">
+          <SectionHeader
+            title={t("home.brands")}
+            subtitle={t("home.brandsSubtitle", { n: visible.length })}
+            href={buildShopHref({}, {}, base)}
+            linkLabel={t("common.shopAll")}
+          />
 
-      {/* Continuous auto-scrolling strip; pauses on hover/focus */}
-      <div className="marquee" style={style}>
-        <div className="marquee__track">
-          {visible.map((brand) => (
-            <BrandCard
-              key={brand.id}
-              brand={brand}
-              countLabel={t("common.products", { n: brand.product_count })}
-            />
-          ))}
-          {visible.map((brand) => (
-            <BrandCard
-              key={`dup-${brand.id}`}
-              brand={brand}
-              countLabel={t("common.products", { n: brand.product_count })}
-              hidden
-            />
-          ))}
+          {/* Continuous auto-scrolling strip, kept inside the page width; pauses on hover/focus */}
+          <div className="marquee brands-panel__strip" style={style}>
+            <div className="marquee__track">
+              {visible.map((brand) => (
+                <BrandCard
+                  key={brand.id}
+                  brand={brand}
+                  base={base}
+                  countLabel={t("common.products", { n: brand.product_count })}
+                />
+              ))}
+              {visible.map((brand) => (
+                <BrandCard
+                  key={`dup-${brand.id}`}
+                  brand={brand}
+                  base={base}
+                  countLabel={t("common.products", { n: brand.product_count })}
+                  hidden
+                />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -8,15 +8,16 @@ import OfferCountdown from "@/components/offers/OfferCountdown";
 import SectionHeader from "./SectionHeader";
 import OffersSlider from "./OffersSlider";
 import { getT } from "@/lib/i18n/server";
+import { storePath } from "@/lib/paths";
 
-export default async function OffersSection({ offers }: { offers: Offer[] }) {
+export default async function OffersSection({ offers, storeSlug }: { offers: Offer[]; storeSlug: string }) {
   if (offers.length === 0) return null;
   const t = await getT();
 
   return (
     <section className="home-section home-section--tinted">
       <div className="container">
-        <SectionHeader title={t("home.offers")} subtitle={t("home.offersSubtitle")} href="/offers" />
+        <SectionHeader title={t("home.offers")} subtitle={t("home.offersSubtitle")} href={storePath(storeSlug, "/offers")} />
 
         <OffersSlider>
           {offers.map((offer) => {
@@ -47,7 +48,7 @@ export default async function OffersSection({ offers }: { offers: Offer[] }) {
                   />
 
                   <div className="offer-slide__actions">
-                    <Link href={offerHref(offer)} className="btn offer-slide__details">
+                    <Link href={offerHref(offer, storeSlug)} className="btn offer-slide__details">
                       {t("offers.details")}
                     </Link>
                   </div>
@@ -55,7 +56,7 @@ export default async function OffersSection({ offers }: { offers: Offer[] }) {
 
                 {media && (
                   <Link
-                    href={offerHref(offer)}
+                    href={offerHref(offer, storeSlug)}
                     className="offer-slide__media"
                     tabIndex={-1}
                     style={mediaRatioStyle(media.ratio)}

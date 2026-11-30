@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import type { Product, Store } from "@/lib/api";
+import type { Product } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
+import { productPath, storePath } from "@/lib/paths";
 import ProductCardActions from "./ProductCardActions";
 import OfferBadge from "./offers/OfferBadge";
 import SafeImage from "./SafeImage";
 import Stars from "./Stars";
+import { StoreIcon } from "./icons";
+import { useProductStore, useStoreScope } from "./StoreScope";
 import { useI18n } from "@/components/I18nProvider";
 
 function PriceBlock({ product }: { product: Product }) {
@@ -42,19 +45,18 @@ function discountLabel(product: Product) {
 
 export default function ProductCard({
   product,
-  store,
   brandHref,
 }: {
   product: Product;
-  store: Store;
   brandHref: string | null;
 }) {
   const { t } = useI18n();
+  const scope = useStoreScope();
+  const store = useProductStore(product);
   const badge = discountLabel(product);
-  const whatsapp = store.channels?.buy_now?.whatsapp;
-  const telegram = store.channels?.buy_now?.telegram;
-  const channels = { whatsapp: whatsapp ?? null, telegram: telegram ?? null };
-  const href = `/product/${product.slug}`;
+  const href = store ? productPath(store.slug, product.slug) : "#";
+  // On the marketplace, every card says which store sells it
+  const showStore = Boolean(store && !scope);
 
   return (
     <article className="product-card">
@@ -79,22 +81,26 @@ export default function ProductCard({
             <span className="badge badge--out">{t("product.outOfStock")}</span>
           )}
           {badge && <span className="badge badge--sale">{badge}</span>}
+          {product.has_wholesale && <span className="badge badge--wholesale">{t("wholesale.badge")}</span>}
         </div>
 
         <OfferBadge productId={product.id} categoryId={product.category?.id ?? null} />
-
-        {store.logo_url && (
-          <SafeImage
-            src={store.logo_url}
-            alt=""
-            width={60}
-            height={60}
-            className="product-card__store-logo"
-          />
-        )}
       </Link>
 
       <div className="product-card__body">
+        {showStore && store && (
+          <Link href={storePath(store.slug)} className="product-card__store">
+            <span className="product-card__store-logo">
+              {store.logo_url ? (
+                <SafeImage src={store.logo_url} alt="" width={22} height={22} className="product-card__store-img" />
+              ) : (
+                <StoreIcon size={14} />
+              )}
+            </span>
+            <span className="product-card__store-name">{store.name}</span>
+          </Link>
+        )}
+
         {product.brand &&
           (brandHref ? (
             <Link href={brandHref} className="product-card__brand">
@@ -129,7 +135,7 @@ export default function ProductCard({
 
         <PriceBlock product={product} />
 
-        <ProductCardActions product={product} channels={channels} />
+        <ProductCardActions product={product} />
       </div>
     </article>
   );

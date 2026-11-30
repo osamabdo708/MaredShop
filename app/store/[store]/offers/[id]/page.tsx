@@ -1,3 +1,6 @@
+import CrumbsStrip from "@/components/CrumbsStrip";
+import Breadcrumb from "@/components/Breadcrumb";
+import StoreInfoCard from "@/components/store/StoreInfoCard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +9,6 @@ import {
   getOffer,
   getOffers,
   getProductsByIds,
-  getStore,
   type Category,
   type Offer,
   type OfferItem,
@@ -14,6 +16,7 @@ import {
 } from "@/lib/api";
 import {
   asBundleRecipe,
+  isOfferRunning,
   asDiscountRecipe,
   asWholesaleRecipe,
   bundleOriginalTotal,
@@ -30,25 +33,24 @@ import type { Translate } from "@/lib/i18n/messages";
 import { formatPrice } from "@/lib/format";
 import { mediaRatioStyle, previewImageUrl, resolveMedia } from "@/lib/media";
 import { buildShopHref } from "@/lib/shop-href";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import { loadStore } from "@/lib/store-page";
+import { productPath, storePath } from "@/lib/paths";
 import MediaView from "@/components/MediaView";
 import SafeImage from "@/components/SafeImage";
-import StoreFeatures from "@/components/StoreFeatures";
 import OfferAddToCart from "@/components/offers/OfferAddToCart";
 import OfferCountdown from "@/components/offers/OfferCountdown";
 import { SparklesIcon } from "@/components/icons";
 import JsonLd from "@/components/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { SITE_URL, siteUrl } from "@/lib/site";
+import { siteUrl } from "@/lib/site";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ store: string; id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params;
-  const [store, offer, locale, t] = await Promise.all([
-    getStore(),
-    getOffer(id),
+  const { store: slug, id } = await params;
+  const store = await loadStore(slug);
+  const [offer, locale, t] = await Promise.all([
+    getOffer(store.slug, id),
     getLocale(),
     getT(),
   ]);
@@ -58,13 +60,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pageMetadata({
     store,
     locale,
-    title: offer.name,
+    title: `${offer.name} — ${store.name}`,
     description:
       [offer.summary !== offer.name ? offer.summary : null, offer.description, deal]
         .filter(Boolean)
         .join(" — ") ||
       t("offers.exclusiveFrom", { type: offerTypeLabel(offer.offer_type, t), store: store.name }),
-    path: offerHref(offer),
+    path: offerHref(offer, store.slug),
+    // Ended or not started yet: reachable, but not worth indexing
+    noindex: !isOfferRunning(offer),
     images: [previewImageUrl(offer)],
     imageAlt: offer.name,
     price:
@@ -77,21 +81,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function OfferPage({ params }: Props) {
-  const { id } = await params;
-  const [store, offer, t] = await Promise.all([getStore(), getOffer(id), getT()]);
+  const { store: slug, id } = await params;
+  const store = await loadStore(slug);
+  const s = store.slug;
+  const base = storePath(s);
+  const [offer, t] = await Promise.all([getOffer(s, id), getT()]);
   if (!offer) notFound();
 
   const [products, categories, allOffers] = await Promise.all([
-    getProductsByIds(offerProductIds(offer)).catch((err) => {
+    getProductsByIds(s, offerProductIds(offer)).catch((err) => {
       console.error(err);
       return [] as Product[];
     }),
     offer.category_ids.length
-      ? getCategories()
+      ? getCategories(s)
           .then((c) => c.items)
           .catch(() => [] as Category[])
       : ([] as Category[]),
-    getOffers()
+    getOffers(s)
       .then((o) => o.items)
       .catch(() => [] as Offer[]),
   ]);
@@ -127,18 +134,18 @@ export default async function OfferPage({ params }: Props) {
           "@type": "Offer",
           name: offer.name,
           description: offer.description ?? offer.summary ?? undefined,
-          url: siteUrl(offerHref(offer)),
+          url: siteUrl(offerHref(offer, s)),
           image: previewImageUrl(offer) ?? undefined,
           price: bundlePrice,
           priceCurrency: "ILS",
           availability: "https://schema.org/InStock",
           validFrom: offer.starts_at ?? undefined,
           priceValidUntil: offer.ends_at?.slice(0, 10),
-          seller: { "@type": "OnlineStore", name: store.name, url: SITE_URL },
+          seller: { "@type": "OnlineStore", name: store.name, url: siteUrl(base) },
           itemOffered: listed.map((p) => ({
             "@type": "Product",
             name: p.name,
-            url: siteUrl(`/product/${p.slug}`),
+            url: siteUrl(productPath(s, p.slug)),
             image: p.image_url ?? undefined,
           })),
         }
@@ -146,19 +153,22 @@ export default async function OfferPage({ params }: Props) {
 
   return (
     <>
-      <Header store={store} variant="solid" />
-
       <main className="offer-detail">
         <JsonLd
           data={[
-            breadcrumbJsonLd([
-              [t("nav.home"), "/"],
-              [t("offers.title"), "/offers"],
-              [offer.name, offerHref(offer)],
-            ]),
             ...(offerJsonLd ? [offerJsonLd] : []),
           ]}
         />
+
+        <CrumbsStrip
+          items={[
+            { label: t("nav.stores"), href: "/stores" },
+            { label: store.name, href: base },
+            { label: t("offers.title"), href: `${base}/offers` },
+            { label: offer.name },
+          ]}
+        />
+
         {/* Banner */}
         <section className="offer-hero">
           {posterImage && (
@@ -170,13 +180,6 @@ export default async function OfferPage({ params }: Props) {
 
           <div className="container offer-hero__inner">
             <div className="offer-hero__info">
-              <nav className="breadcrumb offer-hero__crumbs" aria-label={t("nav.breadcrumb")}>
-                <Link href="/">{t("nav.home")}</Link>
-                <span aria-hidden>‹</span>
-                <Link href="/offers">{t("offers.title")}</Link>
-                <span aria-hidden>‹</span>
-                <span className="breadcrumb__current">{offer.name}</span>
-              </nav>
 
               <span className="offer-hero__tag">
                 <SparklesIcon size={16} />
@@ -230,6 +233,10 @@ export default async function OfferPage({ params }: Props) {
         </section>
 
         {/* What the offer includes */}
+        <div className="container offer-seller">
+          <StoreInfoCard store={store} />
+        </div>
+
         <div className="container">
           {bundle && bundle.items.length > 0 && (
             <section className="offer-block">
@@ -254,7 +261,7 @@ export default async function OfferPage({ params }: Props) {
                         </span>
                       )}
                       {product ? (
-                        <EquationItem product={product} qty={line.qty} t={t} />
+                        <EquationItem storeSlug={s} product={product} qty={line.qty} t={t} />
                       ) : (
                         <span className="offer-item offer-item--plain">
                           <span className="offer-item__name">{line.name || line.product_id}</span>
@@ -294,6 +301,7 @@ export default async function OfferPage({ params }: Props) {
               />
               <div className="offer-bxgy">
                 <ItemGroup
+                  s={s}
                   label={
                     bxgy.buyQty
                       ? bxgy.mode === "pool"
@@ -309,6 +317,7 @@ export default async function OfferPage({ params }: Props) {
                   ←
                 </span>
                 <ItemGroup
+                  s={s}
                   label={bxgy.getQty ? t("offers.getN", { n: bxgy.getQty }) : t("offers.get")}
                   items={bxgy.getItems}
                   emptyLabel={t("offers.anyIncluded")}
@@ -327,7 +336,7 @@ export default async function OfferPage({ params }: Props) {
               <div className="offer-equation offer-equation--pool">
                 {listed.map((product) => (
                   <div key={product.id} className="offer-equation__part">
-                    <EquationItem product={product} t={t} />
+                    <EquationItem storeSlug={s} product={product} t={t} />
                   </div>
                 ))}
               </div>
@@ -343,7 +352,7 @@ export default async function OfferPage({ params }: Props) {
                   return (
                     <article key={item.product_id} className="offer-wholesale__card">
                       {product ? (
-                        <EquationItem product={product} t={t} />
+                        <EquationItem storeSlug={s} product={product} t={t} />
                       ) : (
                         <span className="offer-item offer-item--plain">
                           <span className="offer-item__name">{item.name || item.product_id}</span>
@@ -379,7 +388,7 @@ export default async function OfferPage({ params }: Props) {
               <OfferBlockHead title={t("offers.categories")} />
               <div className="offer-cats">
                 {offerCategories.map((c) => (
-                  <Link key={c.id} href={buildShopHref({}, { category_id: c.id })} className="offer-cats__chip">
+                  <Link key={c.id} href={buildShopHref({}, { category_id: c.id }, base)} className="offer-cats__chip">
                     {c.name}
                   </Link>
                 ))}
@@ -409,18 +418,14 @@ export default async function OfferPage({ params }: Props) {
             </ol>
           </section>
 
-          <div className="features-wrap">
-            <StoreFeatures store={store} />
-          </div>
-
           {others.length > 0 && (
             <section className="offer-block">
-              <OfferBlockHead title={t("offers.others")} href="/offers" linkLabel={t("offers.allOffers")} />
+              <OfferBlockHead title={t("offers.others")} href={`${base}/offers`} linkLabel={t("offers.allOffers")} />
               <div className="offer-others">
                 {others.slice(0, 4).map((o) => {
                   const otherMedia = resolveMedia(o);
                   return (
-                    <Link key={o.id} href={offerHref(o)} className="offer-mini">
+                    <Link key={o.id} href={offerHref(o, s)} className="offer-mini">
                       <span className="offer-mini__media">
                         {otherMedia ? (
                           <MediaView
@@ -445,8 +450,6 @@ export default async function OfferPage({ params }: Props) {
           )}
         </div>
       </main>
-
-      <Footer store={store} />
     </>
   );
 }
@@ -479,18 +482,20 @@ function OfferBlockHead({
 
 function EquationItem({
   product,
+  storeSlug,
   qty,
   free,
   t,
 }: {
   product: Product;
+  storeSlug: string;
   qty?: number;
   free?: boolean;
   t: Translate;
 }) {
   return (
     <div className={`offer-item${free ? " offer-item--free" : ""}`}>
-      <Link href={`/product/${product.slug}`} className="offer-item__link">
+      <Link href={productPath(storeSlug, product.slug)} className="offer-item__link">
         <span className="offer-item__media">
           {product.image_url ? (
             <SafeImage src={product.image_url} alt="" fill sizes="160px" className="offer-item__img" />
@@ -519,8 +524,11 @@ function ItemGroup({
   productById,
   highlight = false,
   free = false,
+  s,
   t,
 }: {
+  /** Store slug */
+  s: string;
   label: string;
   items: OfferItem[];
   emptyLabel?: string;
@@ -539,7 +547,7 @@ function ItemGroup({
           items.map((item, i) => {
             const product = productById.get(item.product_id);
             return product ? (
-              <EquationItem key={`${product.id}-${i}`} product={product} qty={item.qty} free={free} t={t} />
+              <EquationItem storeSlug={s} key={`${product.id}-${i}`} product={product} qty={item.qty} free={free} t={t} />
             ) : (
               <span key={`${item.product_id}-${i}`} className="offer-item offer-item--plain">
                 <span className="offer-item__name">{item.name || item.product_id}</span>

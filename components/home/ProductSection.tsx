@@ -1,4 +1,4 @@
-import type { Product, Store } from "@/lib/api";
+import type { Product } from "@/lib/api";
 import { buildShopHref } from "@/lib/shop-href";
 import ProductCard from "@/components/ProductCard";
 import SectionHeader from "./SectionHeader";
@@ -9,14 +9,15 @@ export default function ProductSection({
   subtitle,
   href,
   products,
-  store,
+  base,
   tinted = false,
 }: {
   title: string;
   subtitle?: string;
   href: string;
   products: Product[];
-  store: Store;
+  /** Store path for brand links; leave out on marketplace rails */
+  base?: string;
   tinted?: boolean;
 }) {
   if (products.length === 0) return null;
@@ -30,9 +31,10 @@ export default function ProductSection({
             <div key={product.id} className="rail__item">
               <ProductCard
                 product={product}
-                store={store}
                 brandHref={
-                  product.brand ? buildShopHref({}, { brand_id: product.brand.id }) : null
+                  product.brand && base != null
+                    ? buildShopHref({}, { brand_id: product.brand.id }, base)
+                    : null
                 }
               />
             </div>

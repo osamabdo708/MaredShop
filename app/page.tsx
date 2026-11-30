@@ -1,47 +1,30 @@
 import type { Metadata } from "next";
-import {
-  getBanners,
-  getBrands,
-  getCategories,
-  getOffers,
-  getPosts,
-  getProducts,
-  getStore,
-  type CategoryNode,
-} from "@/lib/api";
+import Link from "next/link";
+import { getCatalog, getMainCategories, getMarketStores } from "@/lib/api";
 import { buildShopHref } from "@/lib/shop-href";
-import { pageMetadata, storeJsonLd } from "@/lib/seo";
-import { SITE_URL } from "@/lib/site";
+import { marketJsonLd, pageMetadata } from "@/lib/seo";
+import { brandName } from "@/lib/brand";
 import JsonLd from "@/components/JsonLd";
-import Header from "@/components/Header";
-import Hero from "@/components/Hero";
-import Footer from "@/components/Footer";
-import CategoriesSection from "@/components/home/CategoriesSection";
-import BrandsSection from "@/components/home/BrandsSection";
+import { SellIcon } from "@/components/icons";
 import ProductSection from "@/components/home/ProductSection";
-import OffersSection from "@/components/home/OffersSection";
-import PostsSection from "@/components/home/PostsSection";
-import { BannerSlider, BottomBanner, InlineBanners, popupBanner } from "@/components/home/Banners";
-import PopupBanner from "@/components/home/PopupBanner";
+import SectionHeader from "@/components/home/SectionHeader";
+import ProductRail from "@/components/home/ProductRail";
+import MarketHero from "@/components/market/MarketHero";
+import StoreCard from "@/components/market/StoreCard";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 const RAIL_SIZE = 12;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [store, locale] = await Promise.all([getStore(), getLocale()]);
-  // "Name | first line of the description"
-  const tagline = store.description?.split("\n").map((l) => l.trim()).find(Boolean);
+  const locale = await getLocale();
   return pageMetadata({
-    store,
     locale,
-    absoluteTitle: tagline ? `${store.name} | ${tagline}` : store.name,
-    description: store.description,
+    absoluteTitle: `${brandName(locale)} | ${locale === "en" ? "One marketplace, many stores" : locale === "he" ? "שוק אחד, הרבה חנויות" : "سوق واحد… متاجر كثيرة"}`,
     path: "/",
-    images: [store.hero_background?.type === "image" ? store.hero_background.url : null],
   });
 }
 
-// A failing section shouldn't take the whole home page down
+// A failing section shouldn't take the whole page down
 function orNull<T>(promise: Promise<T>) {
   return promise.catch((err) => {
     console.error(err);
@@ -49,127 +32,120 @@ function orNull<T>(promise: Promise<T>) {
   });
 }
 
-function hasProducts(node: CategoryNode): boolean {
-  return node.product_count > 0 || node.children.some(hasProducts);
-}
-
-export default async function HomePage() {
+export default async function MarketHomePage() {
   const t = await getT();
-  const [store, offers, posts, banners, categories, brands, latest, topSelling, topRated] = await Promise.all([
-    getStore(),
-    orNull(getOffers()),
-    orNull(getPosts(RAIL_SIZE)),
-    orNull(getBanners()),
-    orNull(getCategories()),
-    orNull(getBrands()),
-    orNull(getProducts({ sort: "newest", limit: RAIL_SIZE })),
-    orNull(getProducts({ section: "top-selling", limit: RAIL_SIZE })),
-    orNull(getProducts({ section: "top-reviewed", limit: RAIL_SIZE })),
+  const [stores, categories, latest, discounted, topSelling, topRated] = await Promise.all([
+    orNull(getMarketStores({ limit: 12 })),
+    orNull(getMainCategories()),
+    orNull(getCatalog({ sort: "newest", limit: RAIL_SIZE })),
+    orNull(getCatalog({ section: "discounted", limit: RAIL_SIZE })),
+    orNull(getCatalog({ section: "top-selling", limit: RAIL_SIZE })),
+    orNull(getCatalog({ section: "top-reviewed", limit: RAIL_SIZE })),
   ]);
 
-  // One product rail per main category, loaded in parallel
-  const mainCategories = (categories?.tree ?? []).filter(hasProducts);
+  // A rail for each marketplace category that has products
+  const withProducts = (categories?.items ?? []).filter((c) => c.product_count > 0);
   const categoryRails = await Promise.all(
-    mainCategories.map(async (category) => ({
+    withProducts.map(async (category) => ({
       category,
-      products: (await orNull(getProducts({ category_id: category.id, limit: RAIL_SIZE })))?.items ?? [],
+      products: (await orNull(getCatalog({ main_category_id: category.id, limit: RAIL_SIZE })))?.items ?? [],
     })),
   );
-  const popup = banners ? popupBanner(banners.items) : null;
 
   return (
-    <>
-      <Header store={store} />
-      <main>
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@graph": [
-              storeJsonLd(store),
-              {
-                "@type": "WebSite",
-                "@id": `${SITE_URL}/#website`,
-                url: SITE_URL,
-                name: store.name,
-                inLanguage: "ar",
-                publisher: { "@id": `${SITE_URL}/#store` },
-                // Lets search engines show a search box for the store
-                potentialAction: {
-                  "@type": "SearchAction",
-                  target: {
-                    "@type": "EntryPoint",
-                    urlTemplate: `${SITE_URL}/shop?q={search_term_string}`,
-                  },
-                  "query-input": "required name=search_term_string",
-                },
-              },
-            ],
-          }}
-        />
-        {popup && <PopupBanner banner={popup} />}
-        <Hero store={store} />
+    <main>
+      <JsonLd data={marketJsonLd()} />
+      <MarketHero
+        categories={categories?.items ?? []}
+        stores={stores?.items ?? []}
+        storeCount={stores?.pagination.total ?? 0}
+        productCount={latest?.pagination.total ?? 0}
+        deal={discounted?.items[0] ?? null}
+      />
 
-        <div id="explore">
-          {offers && <OffersSection offers={offers.items} />}
+      <div id="explore">
+        {stores && stores.items.length > 0 && (
+          <section className="home-section home-section--tinted">
+            <div className="container">
+              <SectionHeader
+                title={t("home.stores")}
+                subtitle={t("home.storesSubtitle", { n: stores.pagination.total })}
+                href="/stores"
+                linkLabel={t("home.allStores")}
+              />
+              <ProductRail>
+                {stores.items.map((store) => (
+                  <div key={store.id} className="rail__item rail__item--store">
+                    <StoreCard store={store} />
+                  </div>
+                ))}
+              </ProductRail>
+            </div>
+          </section>
+        )}
 
-          {posts && <PostsSection posts={posts.items} />}
+        {latest && (
+          <ProductSection
+            title={t("home.latest")}
+            subtitle={t("home.latestMarketSubtitle")}
+            href="/shop"
+            products={latest.items}
+          />
+        )}
 
-          {categories && <CategoriesSection tree={categories.tree} />}
+        {discounted && (
+          <ProductSection
+            title={t("home.deals")}
+            subtitle={t("home.dealsSubtitle")}
+            href={buildShopHref({}, { section: "discounted" })}
+            products={discounted.items}
+            tinted
+          />
+        )}
 
-          {latest && (
-            <ProductSection
-              title={t("home.latest")}
-              subtitle={t("home.latestSubtitle")}
-              href="/shop"
-              products={latest.items}
-              store={store}
-            />
-          )}
+        {topSelling && (
+          <ProductSection
+            title={t("home.topSelling")}
+            subtitle={t("home.topSellingSubtitle")}
+            href={buildShopHref({}, { section: "top-selling" })}
+            products={topSelling.items}
+          />
+        )}
 
-          {banners && <BannerSlider banners={banners.items} />}
+        {categoryRails.map(({ category, products }, i) => (
+          <ProductSection
+            key={category.id}
+            title={category.name}
+            href={buildShopHref({}, { main_category_id: category.id })}
+            products={products}
+            tinted={i % 2 === 0}
+          />
+        ))}
 
-          {brands && <BrandsSection brands={brands.items} />}
+        {topRated && (
+          <ProductSection
+            title={t("home.topRated")}
+            subtitle={t("home.topRatedSubtitle")}
+            href={buildShopHref({}, { section: "top-reviewed" })}
+            products={topRated.items}
+          />
+        )}
 
-          {topSelling && (
-            <ProductSection
-              title={t("home.topSelling")}
-              subtitle={t("home.topSellingSubtitle")}
-              href="/shop?section=top-selling"
-              products={topSelling.items}
-              store={store}
-            />
-          )}
-
-          {banners && <InlineBanners banners={banners.items} />}
-
-          {topRated && (
-            <ProductSection
-              title={t("home.topRated")}
-              subtitle={t("home.topRatedSubtitle")}
-              href="/shop?section=top-reviewed"
-              products={topRated.items}
-              store={store}
-              tinted
-            />
-          )}
-
-          {categoryRails.map(({ category, products }, i) => (
-            <ProductSection
-              key={category.id}
-              title={category.name}
-              subtitle={category.description ?? undefined}
-              href={buildShopHref({}, { category_id: category.id })}
-              products={products}
-              store={store}
-              // Alternate backgrounds, continuing after the tinted top-rated section
-              tinted={i % 2 === 1}
-            />
-          ))}
-
-          {banners && <BottomBanner banners={banners.items} />}
-        </div>
-      </main>
-      <Footer store={store} />
-    </>
+        <section className="home-section">
+          <div className="container">
+            <div className="seller-cta">
+              <div>
+                <h2 className="seller-cta__title">{t("market.sellerTitle")}</h2>
+                <p className="seller-cta__text">{t("market.sellerText")}</p>
+              </div>
+              <Link href="https://mared.site/" className="btn btn--light btn--lg" target="_blank" rel="noopener noreferrer">
+                <SellIcon size={20} />
+                {t("footer.openStore")}
+              </Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }

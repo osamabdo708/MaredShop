@@ -6,8 +6,13 @@ import { SearchIcon } from "./icons";
 import { useI18n } from "@/components/I18nProvider";
 import { startPageTransition } from "@/components/PageLoader";
 
-const SHOP_PATH = "/shop";
 const DEBOUNCE_MS = 250;
+
+// Inside a store, search that store's products; elsewhere search every store
+function shopPathFor(pathname: string) {
+  const match = pathname.match(/^\/store\/[^/]+/);
+  return match ? `${match[0]}/shop` : "/shop";
+}
 
 // Set right before navigating to the shop from another page, so the
 // search box on the shop page grabs focus when it mounts.
@@ -19,6 +24,8 @@ export default function HeaderSearch() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
+  const SHOP_PATH = shopPathFor(pathname);
+  const inStore = SHOP_PATH !== "/shop";
   const onShop = pathname === SHOP_PATH;
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +66,7 @@ export default function HeaderSearch() {
     }, DEBOUNCE_MS);
 
     return () => clearTimeout(t);
-  }, [value, onShop, urlQuery, searchParams, router]);
+  }, [value, onShop, urlQuery, searchParams, router, SHOP_PATH]);
 
   function goToShop() {
     if (onShop) return;
@@ -81,7 +88,7 @@ export default function HeaderSearch() {
           // Results are already live; Enter just closes the mobile keyboard
           if (e.key === "Enter") e.currentTarget.blur();
         }}
-        placeholder={t("search.placeholder")}
+        placeholder={inStore ? t("search.placeholderStore") : t("search.placeholder")}
         className="header-search__input"
         aria-label={t("search.label")}
         enterKeyHint="search"

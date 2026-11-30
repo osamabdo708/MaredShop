@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ProductDetail } from "@/lib/api";
 import SafeImage from "@/components/SafeImage";
 import ProductPurchase, { type Channels } from "./ProductPurchase";
+import WholesaleSection from "./WholesaleSection";
 import { useVariantSelection } from "./useVariantSelection";
 import { useI18n } from "@/components/I18nProvider";
 
@@ -84,6 +85,7 @@ export default function ProductView({
       <div className="pdp__info">
         {header}
         <ProductPurchase product={product} selection={selection} channels={channels} allowNotify />
+        <WholesaleSection product={product} selection={selection} />
         {details}
       </div>
     </div>

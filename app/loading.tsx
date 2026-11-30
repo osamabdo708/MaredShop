@@ -1,11 +1,10 @@
-import { getStore } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 import LogoLoaderMark from "@/components/LogoLoaderMark";
 
-export default async function Loading() {
-  const store = await getStore();
+export default function Loading() {
   return (
     <div className="page-loader page-loader--on" role="status" aria-live="polite">
-      <LogoLoaderMark logoUrl={store.logo_url} storeName={store.name} />
+      <LogoLoaderMark logoUrl={BRAND.logo} storeName={BRAND.nameAr} />
     </div>
   );
 }

@@ -1,9 +1,9 @@
-import PolicyPage, { policyMetadata } from "@/components/PolicyPage";
+import MarketPolicyPage, { marketPolicyMetadata } from "@/components/MarketPolicyPage";
 
 export function generateMetadata() {
-  return policyMetadata("privacy_policy");
+  return marketPolicyMetadata("privacy");
 }
 
-export default function Page() {
-  return <PolicyPage policyKey="privacy_policy" />;
+export default function PrivacyPage() {
+  return <MarketPolicyPage policyKey="privacy" />;
 }

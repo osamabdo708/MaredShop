@@ -87,9 +87,12 @@ function readCustomer(): CustomerDraft {
   }
 }
 
-function readOtp(): OtpDraft | null {
+// Each store verifies the phone on its own, so tokens are kept per store
+const otpKey = (storeSlug: string) => `${OTP_KEY}:${storeSlug}`;
+
+function readOtp(storeSlug: string): OtpDraft | null {
   try {
-    const raw = sessionStorage.getItem(OTP_KEY);
+    const raw = sessionStorage.getItem(otpKey(storeSlug));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<OtpDraft>;
     if (
@@ -106,17 +109,17 @@ function readOtp(): OtpDraft | null {
   }
 }
 
-function writeOtp(phone: string, token: string) {
+function writeOtp(storeSlug: string, phone: string, token: string) {
   try {
-    sessionStorage.setItem(OTP_KEY, JSON.stringify({ phone, token, at: Date.now() } satisfies OtpDraft));
+    sessionStorage.setItem(otpKey(storeSlug), JSON.stringify({ phone, token, at: Date.now() } satisfies OtpDraft));
   } catch {
     // ignore
   }
 }
 
-function clearOtp() {
+function clearOtp(storeSlug: string) {
   try {
-    sessionStorage.removeItem(OTP_KEY);
+    sessionStorage.removeItem(otpKey(storeSlug));
   } catch {
     // ignore
   }
@@ -185,6 +188,7 @@ function checkoutErrorMessage(
 }
 
 export default function CheckoutForm({
+  storeSlug,
   items,
   subtotal,
   originalSubtotal,
@@ -193,6 +197,8 @@ export default function CheckoutForm({
   checkout,
   onSuccess,
 }: {
+  /** The store this order goes to */
+  storeSlug: string;
   items: CartItem[];
   subtotal: number;
   originalSubtotal?: number;
@@ -234,7 +240,7 @@ export default function CheckoutForm({
     setDial(split.dial);
     setAddress(saved.address);
     const international = toInternational(split.local, split.dial);
-    const draft = readOtp();
+    const draft = readOtp(storeSlug);
     if (draft && phoneDigits(draft.phone) === phoneDigits(international)) {
       setOtpToken(draft.token);
       setVerifiedPhone(draft.phone);
@@ -267,7 +273,7 @@ export default function CheckoutForm({
 
   useEffect(() => {
     const international = toInternational(phone, dial);
-    const draft = readOtp();
+    const draft = readOtp(storeSlug);
     if (draft && phoneDigits(draft.phone) === phoneDigits(international)) {
       setOtpToken(draft.token);
       setVerifiedPhone(draft.phone);
@@ -316,12 +322,12 @@ export default function CheckoutForm({
     setSendingOtp(true);
     try {
       const normalized = toInternational(phone, dial);
-      const data = await sendCheckoutOtp(normalized);
+      const data = await sendCheckoutOtp(storeSlug, normalized);
       setSentPhone(normalized);
       setOtpCode("");
       setOtpToken("");
       setVerifiedPhone("");
-      clearOtp();
+      clearOtp(storeSlug);
       const retry = data.retry_after;
       setCooldown(typeof retry === "number" && retry > 0 ? Math.round(retry) : RESEND_WAIT_S);
     } catch (err) {
@@ -344,14 +350,14 @@ export default function CheckoutForm({
     setError(null);
     try {
       const normalized = toInternational(phone, dial);
-      const token = await verifyCheckoutOtp(normalized, code);
+      const token = await verifyCheckoutOtp(storeSlug, normalized, code);
       setOtpToken(token);
       setVerifiedPhone(normalized);
-      writeOtp(normalized, token);
+      writeOtp(storeSlug, normalized, token);
     } catch (err) {
       setOtpToken("");
       setVerifiedPhone("");
-      clearOtp();
+      clearOtp(storeSlug);
       setError(checkoutErrorMessage(err, t, t("checkout.otpInvalid")));
     } finally {
       setVerifyingOtp(false);
@@ -388,7 +394,7 @@ export default function CheckoutForm({
 
     setSubmitting(true);
     try {
-      const order = await createOrder({
+      const order = await createOrder(storeSlug, {
         customer_name: customer.name,
         customer_phone: needsOtp ? verifiedPhone : internationalPhone,
         address: customer.address,
@@ -407,7 +413,7 @@ export default function CheckoutForm({
             : {}),
         })),
       });
-      clearOtp();
+      clearOtp(storeSlug);
       onSuccess(order);
     } catch (err) {
       setError(checkoutErrorMessage(err, t, t("checkout.error")));
@@ -621,10 +627,16 @@ export default function CheckoutForm({
       <dl className="checkout-totals">
         {savings != null && savings > 0 && originalSubtotal != null && (
           <div>
-            <dt>{t("cart.beforeOffer")}</dt>
+            <dt>{t("cart.beforeSavings")}</dt>
             <dd>
               <del>{formatPrice(originalSubtotal)}</del>
             </dd>
+          </div>
+        )}
+        {savings != null && savings > 0 && (
+          <div className="checkout-totals__saved">
+            <dt>{t("cart.savedLabel")}</dt>
+            <dd>{formatPrice(savings)}</dd>
           </div>
         )}
         <div>

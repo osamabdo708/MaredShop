@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { Store } from "./api";
+import { BRAND, brandName } from "./brand";
 import { SITE_URL, siteUrl } from "./site";
 import type { Locale } from "./i18n/messages";
 
@@ -29,8 +30,9 @@ export function pageMetadata({
   locale,
   noindex = false,
 }: {
-  store: Store;
-  /** Page title without the store name (the layout template adds it) */
+  /** The vendor store the page belongs to; the marketplace when left out */
+  store?: Pick<Store, "name" | "description" | "logo_url"> | null;
+  /** Page title without the site name (the layout template adds it) */
   title?: string;
   /** Full title used as is, without the template (home page) */
   absoluteTitle?: string;
@@ -45,10 +47,12 @@ export function pageMetadata({
   locale?: Locale;
   noindex?: boolean;
 }): Metadata {
-  const desc = metaDescription(description ?? store.description);
-  const fullTitle = absoluteTitle ?? (title ? `${title} | ${store.name}` : store.name);
+  const desc = metaDescription(description ?? store?.description ?? BRAND.descriptionAr);
+  const site = brandName(locale);
+  const fullTitle = absoluteTitle ?? (title ? `${title} | ${site}` : site);
   const own = [...new Set((images ?? []).filter((url): url is string => Boolean(url)))];
-  const list = own.length ? own : store.logo_url ? [store.logo_url] : [];
+  const fallback = store?.logo_url ?? siteUrl(BRAND.logo);
+  const list = own.length ? own : [fallback];
   const ogImages = list.slice(0, 4).map((url) => ({ url, alt: imageAlt ?? fullTitle }));
 
   return {
@@ -58,8 +62,8 @@ export function pageMetadata({
     robots: noindex ? { index: false, follow: true } : undefined,
     openGraph: {
       type: "website",
-      locale: locale === "en" ? "en_US" : OG_LOCALE,
-      siteName: store.name,
+      locale: locale === "en" ? "en_US" : locale === "he" ? "he_IL" : OG_LOCALE,
+      siteName: site,
       url: path,
       title: fullTitle,
       description: desc,
@@ -99,16 +103,16 @@ export function breadcrumbJsonLd(items: [name: string, path: string][]) {
 }
 
 // The store as an organization, referenced from other structured data
-export function storeJsonLd(store: Store) {
+export function storeJsonLd(store: Store, path: string) {
   const sameAs = Object.values(store.channels?.social ?? {})
     .map((s) => s?.url)
     .filter((url): url is string => Boolean(url));
 
   return {
     "@type": "OnlineStore",
-    "@id": `${SITE_URL}/#store`,
+    "@id": `${siteUrl(path)}#store`,
     name: store.name,
-    url: SITE_URL,
+    url: siteUrl(path),
     logo: store.logo_url ?? undefined,
     image: store.logo_url ?? undefined,
     description: store.description ?? undefined,
@@ -122,5 +126,54 @@ export function storeJsonLd(store: Store) {
           }
         : undefined,
     sameAs: sameAs.length ? sameAs : undefined,
+  };
+}
+
+// The marketplace as an organization + its search box
+export function marketJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#org`,
+        name: BRAND.name,
+        alternateName: BRAND.nameAr,
+        url: SITE_URL,
+        logo: siteUrl(BRAND.logo),
+        description: BRAND.descriptionAr,
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: BRAND.nameAr,
+        alternateName: BRAND.name,
+        inLanguage: "ar",
+        publisher: { "@id": `${SITE_URL}/#org` },
+        potentialAction: {
+          "@type": "SearchAction",
+          target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/shop?q={search_term_string}` },
+          "query-input": "required name=search_term_string",
+        },
+      },
+    ],
+  };
+}
+
+// A list of links (stores, products, offers) shown on a page
+export function itemListJsonLd(name: string, items: { name: string; path: string; image?: string | null }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.name,
+      url: siteUrl(item.path),
+      ...(item.image ? { image: item.image } : {}),
+    })),
   };
 }

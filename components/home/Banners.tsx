@@ -6,7 +6,7 @@ import { getT } from "@/lib/i18n/server";
 const byPosition = (a: Banner, b: Banner) => a.position - b.position;
 
 // Banner slider (after the latest products)
-export async function BannerSlider({ banners }: { banners: Banner[] }) {
+export async function BannerSlider({ banners, storeSlug }: { banners: Banner[]; storeSlug: string }) {
   const slides = banners.filter((b) => b.placement === "slider").sort(byPosition);
   if (slides.length === 0) return null;
   const t = await getT();
@@ -19,6 +19,7 @@ export async function BannerSlider({ banners }: { banners: Banner[] }) {
             <BannerFrame
               key={`${banner.placement}-${banner.position}`}
               banner={banner}
+              storeSlug={storeSlug}
               className="banner banner--slide"
               sizes="(max-width: 1440px) 100vw, 1408px"
               label={t("home.bannerLink")}
@@ -31,7 +32,7 @@ export async function BannerSlider({ banners }: { banners: Banner[] }) {
 }
 
 // Two banners side by side (right then left in RTL)
-export async function InlineBanners({ banners }: { banners: Banner[] }) {
+export async function InlineBanners({ banners, storeSlug }: { banners: Banner[]; storeSlug: string }) {
   const items = banners
     .filter((b) => b.placement === "inline")
     .sort((a, b) => {
@@ -50,6 +51,7 @@ export async function InlineBanners({ banners }: { banners: Banner[] }) {
           <BannerFrame
             key={`${banner.placement}-${banner.position}`}
             banner={banner}
+            storeSlug={storeSlug}
             className="banner banner--inline"
             sizes="(max-width: 760px) 100vw, 704px"
             label={t("home.bannerLink")}
@@ -61,7 +63,7 @@ export async function InlineBanners({ banners }: { banners: Banner[] }) {
 }
 
 // Wide banner right before the footer
-export async function BottomBanner({ banners }: { banners: Banner[] }) {
+export async function BottomBanner({ banners, storeSlug }: { banners: Banner[]; storeSlug: string }) {
   const banner = banners.filter((b) => b.placement === "bottom").sort(byPosition)[0];
   if (!banner) return null;
   const t = await getT();
@@ -71,6 +73,7 @@ export async function BottomBanner({ banners }: { banners: Banner[] }) {
       <div className="container">
         <BannerFrame
           banner={banner}
+          storeSlug={storeSlug}
           className="banner banner--bottom"
           sizes="(max-width: 1440px) 100vw, 1408px"
           label={t("home.bannerLink")}

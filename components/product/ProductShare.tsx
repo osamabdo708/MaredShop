@@ -15,11 +15,12 @@ import { useI18n } from "@/components/I18nProvider";
 export default function ProductShare({
   name,
   storeName,
-  slug,
+  path,
 }: {
   name: string;
   storeName: string;
-  slug: string;
+  /** Page path on this site, e.g. /store/x/product/y */
+  path: string;
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState<"instagram" | "tiktok" | "error" | null>(null);
@@ -30,7 +31,7 @@ export default function ProductShare({
     return () => clearTimeout(id);
   }, [copied]);
 
-  const url = siteUrl(`/product/${slug}`);
+  const url = siteUrl(path);
   const text = `${name} — ${storeName}`;
   const encodedUrl = encodeURIComponent(url);
   const encodedText = encodeURIComponent(text);

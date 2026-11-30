@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import type { ProductDetail } from "@/lib/api";
-import { loadProductDetail } from "@/app/product/actions";
+import { loadProductDetail } from "@/app/store/[store]/product/actions";
+import { productPath } from "@/lib/paths";
+import StoreScopeProvider, { type StoreScope } from "@/components/StoreScope";
 import SafeImage from "@/components/SafeImage";
 import ProductPurchase, { type Channels } from "./ProductPurchase";
 import { useVariantSelection } from "./useVariantSelection";
@@ -13,24 +15,28 @@ import { useI18n } from "@/components/I18nProvider";
 // Details already fetched in this visit, so reopening the popup is instant
 const cache = new Map<string, Promise<ProductDetail | null>>();
 
-function fetchDetail(slug: string) {
-  let promise = cache.get(slug);
+function fetchDetail(storeSlug: string, slug: string) {
+  const key = `${storeSlug}/${slug}`;
+  let promise = cache.get(key);
   if (!promise) {
-    promise = loadProductDetail(slug);
+    promise = loadProductDetail(storeSlug, slug);
     // Don't keep failures around, so "retry" really retries
-    promise.catch(() => cache.delete(slug));
-    cache.set(slug, promise);
+    promise.catch(() => cache.delete(key));
+    cache.set(key, promise);
   }
   return promise;
 }
 
 // Popup for choosing a variant from a product card
 export default function VariantPickerModal({
+  store,
   slug,
   name,
   channels,
   onClose,
 }: {
+  /** The product's store — the popup adds to the cart for this store */
+  store: StoreScope;
   slug: string;
   name: string;
   channels: Channels;
@@ -44,7 +50,7 @@ export default function VariantPickerModal({
   useEffect(() => {
     let active = true;
     setStatus("loading");
-    fetchDetail(slug)
+    fetchDetail(store.slug, slug)
       .then((data) => {
         if (!active) return;
         setProduct(data);
@@ -57,7 +63,7 @@ export default function VariantPickerModal({
     return () => {
       active = false;
     };
-  }, [slug, attempt]);
+  }, [store.slug, slug, attempt]);
 
   // Close on Escape and keep the page behind from scrolling
   useEffect(() => {
@@ -102,7 +108,9 @@ export default function VariantPickerModal({
         )}
 
         {status === "ready" && product && (
-          <PickerBody product={product} channels={channels} onClose={onClose} />
+          <StoreScopeProvider store={store}>
+            <PickerBody product={product} storeSlug={store.slug} channels={channels} onClose={onClose} />
+          </StoreScopeProvider>
         )}
       </div>
     </div>,
@@ -112,10 +120,12 @@ export default function VariantPickerModal({
 
 function PickerBody({
   product,
+  storeSlug,
   channels,
   onClose,
 }: {
   product: ProductDetail;
+  storeSlug: string;
   channels: Channels;
   onClose: () => void;
 }) {
@@ -123,9 +133,9 @@ function PickerBody({
   const selection = useVariantSelection(product);
   const image = selection.image ?? product.image_url;
 
-  // Close shortly after adding, so the "added" state is seen
+  // The cart opens on add, so close the popup right away
   function handleAdded() {
-    setTimeout(onClose, 900);
+    onClose();
   }
 
   return (
@@ -148,7 +158,7 @@ function PickerBody({
           channels={channels}
           onAdded={handleAdded}
         />
-        <Link href={`/product/${product.slug}`} className="picker__more">
+        <Link href={productPath(storeSlug, product.slug)} className="picker__more">
           {t("product.viewDetails")}
         </Link>
       </div>

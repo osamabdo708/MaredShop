@@ -10,7 +10,7 @@ function storageKey(banner: Banner) {
   return `banner-popup:${banner.url}`;
 }
 
-export default function PopupBanner({ banner }: { banner: Banner }) {
+export default function PopupBanner({ banner, storeSlug }: { banner: Banner; storeSlug: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
@@ -67,6 +67,7 @@ export default function PopupBanner({ banner }: { banner: Banner }) {
         </button>
         <BannerFrame
           banner={banner}
+          storeSlug={storeSlug}
           className="banner banner-popup__frame"
           sizes="(max-width: 560px) 92vw, 520px"
           fill={false}

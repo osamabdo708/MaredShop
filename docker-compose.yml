@@ -1,15 +1,14 @@
 services:
-  qaf-store:
+  mared-shop:
     build:
       context: .
       args:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-https://appback.mared.site/functions/v1/storefront}
-        NEXT_PUBLIC_STORE_SLUG: ${NEXT_PUBLIC_STORE_SLUG:-qaf-perfum}
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://qaf-perfum.shop}
-    image: qaf-store:latest
-    container_name: qaf-store
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://mared.shop}
+    image: mared-shop:latest
+    container_name: mared-shop
     ports:
-      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:8083:8083"
     restart: unless-stopped
     volumes:
       # Keeps cached pages and optimized images across restarts and rebuilds

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Post } from "@/lib/api";
 import { resolveMedia, type StoreMedia } from "@/lib/media";
+import { productPath } from "@/lib/paths";
 import MediaView from "@/components/MediaView";
 import SectionHeader from "./SectionHeader";
 import ProductRail from "./ProductRail";
@@ -17,7 +18,7 @@ function firstLines(text: string | null, count = 2) {
   return lines.length ? lines.join("\n") : null;
 }
 
-export default async function PostsSection({ posts }: { posts: Post[] }) {
+export default async function PostsSection({ posts, storeSlug }: { posts: Post[]; storeSlug: string }) {
   const visible = posts
     .map((post) => ({ post, media: resolveMedia(post) }))
     .filter((item): item is { post: Post; media: StoreMedia } => Boolean(item.media));
@@ -52,7 +53,7 @@ export default async function PostsSection({ posts }: { posts: Post[] }) {
               <div key={post.id} className="rail__item rail__item--post">
                 {/* A post opens its product when it has one */}
                 {product ? (
-                  <Link href={`/product/${product.slug}`} className="post-card" aria-label={caption ?? product.name}>
+                  <Link href={productPath(storeSlug, product.slug)} className="post-card" aria-label={caption ?? product.name}>
                     {content}
                   </Link>
                 ) : (

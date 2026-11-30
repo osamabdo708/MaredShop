@@ -1,26 +1,28 @@
+import PageHero from "./PageHero";
+import Breadcrumb from "@/components/Breadcrumb";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getStore } from "@/lib/api";
-import { POLICIES, getPolicy, type PolicyKey } from "@/lib/policies";
+import { loadStore } from "@/lib/store-page";
+import { storePath } from "@/lib/paths";
+import { availablePolicies, getPolicy, type PolicyKey } from "@/lib/policies";
+import StoreInfoCard from "./store/StoreInfoCard";
 import { breadcrumbJsonLd, metaDescription, pageMetadata } from "@/lib/seo";
-import Header from "./Header";
-import Footer from "./Footer";
 import JsonLd from "./JsonLd";
 import { WhatsAppIcon } from "./icons";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { createT } from "@/lib/i18n/messages";
 
-export async function policyMetadata(key: PolicyKey): Promise<Metadata> {
-  const [store, locale, t] = await Promise.all([getStore(), getLocale(), getT()]);
+export async function policyMetadata(storeSlug: string, key: PolicyKey): Promise<Metadata> {
+  const [store, locale, t] = await Promise.all([loadStore(storeSlug), getLocale(), getT()]);
   const policy = getPolicy(key);
   const title = t(policy.title);
   const text = store[key]?.trim();
   return pageMetadata({
     store,
     locale,
-    title,
+    title: `${title} — ${store.name}`,
     description: text ? metaDescription(text) : `${title} — ${store.name}`,
-    path: policy.path,
+    path: storePath(store.slug, policy.path),
     // Nothing worth indexing until the store writes it
     noindex: !text,
   });
@@ -61,9 +63,19 @@ function toBlocks(text: string): Block[] {
   return blocks;
 }
 
-export default async function PolicyPage({ policyKey }: { policyKey: PolicyKey }) {
-  const [store, t] = await Promise.all([getStore(), getT()]);
+export default async function PolicyPage({
+  storeSlug,
+  policyKey,
+}: {
+  storeSlug: string;
+  policyKey: PolicyKey;
+}) {
+  const [store, t] = await Promise.all([loadStore(storeSlug), getT()]);
+  const base = storePath(store.slug);
   const policy = getPolicy(policyKey);
+  // Policies the store filled in, plus the current one (it may be empty)
+  const policies = availablePolicies(store);
+  if (!policies.some((p) => p.key === policyKey)) policies.push(policy);
   const title = t(policy.title);
   // Messages to the store are always in Arabic
   const storeT = createT("ar");
@@ -72,30 +84,30 @@ export default async function PolicyPage({ policyKey }: { policyKey: PolicyKey }
 
   return (
     <>
-      <Header store={store} variant="solid" />
-
       <main className="policy-page">
-        <JsonLd
-          data={breadcrumbJsonLd([
-            [t("nav.home"), "/"],
-            [title, policy.path],
-          ])}
+        <PageHero
+          crumbsOnly
+          crumbs={[
+            { label: t("nav.stores"), href: "/stores" },
+            { label: store.name, href: base },
+            { label: title },
+          ]}
+          title={title}
+          lead={t(policy.intro)}
+          meta={store.name}
         />
 
-        <section className="policy-hero">
-          <div className="container">
-            <nav className="breadcrumb" aria-label={t("nav.breadcrumb")}>
-              <Link href="/">{t("nav.home")}</Link>
-              <span aria-hidden>‹</span>
-              <span className="breadcrumb__current">{title}</span>
-            </nav>
-            <h1 className="policy-hero__title">{title}</h1>
-            <p className="policy-hero__intro">{t(policy.intro)}</p>
-          </div>
-        </section>
+        <div className="container">
+          <StoreInfoCard store={store} />
+        </div>
 
         <div className="container policy-layout">
           <article className="policy-content">
+            {/* The page header shows only the breadcrumb, so the title lives here */}
+            <header className="policy-content__head">
+              <h2 className="policy-content__title">{title}</h2>
+              <p className="policy-content__intro">{t(policy.intro)}</p>
+            </header>
             {text ? (
               toBlocks(text).map((block, i) => {
                 if (block.type === "heading") return <h2 key={i}>{block.text}</h2>;
@@ -121,10 +133,10 @@ export default async function PolicyPage({ policyKey }: { policyKey: PolicyKey }
             <nav className="policy-nav" aria-label={t("policy.storePolicies")}>
               <h2 className="filter-card__title">{t("policy.storePolicies")}</h2>
               <ul>
-                {POLICIES.map((p) => (
+                {policies.map((p) => (
                   <li key={p.key}>
                     <Link
-                      href={p.path}
+                      href={`${base}${p.path}`}
                       className={`filter-link${p.key === policyKey ? " filter-link--active" : ""}`}
                       aria-current={p.key === policyKey ? "page" : undefined}
                     >
@@ -153,8 +165,6 @@ export default async function PolicyPage({ policyKey }: { policyKey: PolicyKey }
           </aside>
         </div>
       </main>
-
-      <Footer store={store} />
     </>
   );
 }

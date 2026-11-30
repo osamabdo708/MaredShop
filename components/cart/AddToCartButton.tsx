@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import type { Product } from "@/lib/api";
 import { BagIcon } from "@/components/icons";
+import { productTiers } from "@/lib/wholesale";
 import { useCart } from "./CartProvider";
+import { useProductStore } from "@/components/StoreScope";
 import { useI18n } from "@/components/I18nProvider";
 
 export default function AddToCartButton({
@@ -14,6 +16,7 @@ export default function AddToCartButton({
   className?: string;
 }) {
   const { addItem } = useCart();
+  const store = useProductStore(product);
   const { t } = useI18n();
   const [added, setAdded] = useState(false);
 
@@ -32,8 +35,9 @@ export default function AddToCartButton({
     <button
       type="button"
       className={["product-card__cart", className].filter(Boolean).join(" ")}
-      disabled={!product.in_stock}
+      disabled={!product.in_stock || !store}
       onClick={() => {
+        if (!store) return;
         addItem({
           id: product.id,
           productId: product.id,
@@ -43,6 +47,10 @@ export default function AddToCartButton({
           listPrice: product.price,
           categoryId: product.category?.id ?? null,
           image_url: product.image_url,
+          storeSlug: store.slug,
+          storeName: store.name,
+          storeLogo: store.logo_url,
+          wholesaleTiers: product.has_variants ? undefined : productTiers(product),
         });
         setAdded(true);
       }}

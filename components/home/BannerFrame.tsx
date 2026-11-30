@@ -64,15 +64,17 @@ export function BannerFrame({
   fill = true,
   label,
   onNavigate,
+  storeSlug,
 }: {
   banner: Banner;
+  storeSlug: string;
   className: string;
   sizes: string;
   fill?: boolean;
   label?: string;
   onNavigate?: () => void;
 }) {
-  const dest = bannerDestination(banner);
+  const dest = bannerDestination(banner, storeSlug);
   const media = <BannerMedia banner={banner} sizes={sizes} fill={fill} />;
   if (!dest) {
     return <div className={className}>{media}</div>;

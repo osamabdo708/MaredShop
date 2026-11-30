@@ -3,14 +3,16 @@
 import { useState } from "react";
 import type { ProductDetail } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
+import { productTiers } from "@/lib/wholesale";
 import SafeImage from "@/components/SafeImage";
 import { BagIcon } from "@/components/icons";
 import { useCart } from "@/components/cart/CartProvider";
+import { useProductStore, type Channels } from "@/components/StoreScope";
 import type { VariantSelection } from "./useVariantSelection";
 import NotifyChannelButtons from "./NotifyChannelButtons";
 import { useI18n } from "@/components/I18nProvider";
 
-export type Channels = { whatsapp: string | null; telegram: string | null };
+export type { Channels };
 
 // Price, options, quantity and order buttons. Shared by the product page
 // and the variant popup on product cards.
@@ -29,6 +31,7 @@ export default function ProductPurchase({
   allowNotify?: boolean;
 }) {
   const { addItem } = useCart();
+  const store = useProductStore(product);
   const { t } = useI18n();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
@@ -71,7 +74,7 @@ export default function ProductPurchase({
       : null;
 
   function addToCart() {
-    if (!canBuy) return;
+    if (!canBuy || !store) return;
     const selected_variants: Record<string, string> = {};
     if (hasVariants) {
       product.options.forEach((option, i) => {
@@ -90,6 +93,10 @@ export default function ProductPurchase({
         categoryId: product.category?.id ?? null,
         image_url: variant?.image_url ?? product.image_url,
         selected_variants: Object.keys(selected_variants).length ? selected_variants : undefined,
+        storeSlug: store.slug,
+        storeName: store.name,
+        storeLogo: store.logo_url,
+        wholesaleTiers: productTiers(product, hasVariants ? variant : null),
       },
       qty,
     );

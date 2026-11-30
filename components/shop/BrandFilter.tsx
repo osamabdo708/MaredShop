@@ -8,9 +8,11 @@ export default async function BrandFilter({
   brands,
   params,
   total,
+  base,
 }: {
   brands: Brand[];
   params: ShopParams;
+  base: string;
   /** Number of products matching the current filters */
   total: number;
 }) {
@@ -24,7 +26,7 @@ export default async function BrandFilter({
         <h2 className="brand-filter__title">{t("shop.brands")}</h2>
         {params.brand_id && (
           <Link
-            href={buildShopHref(params, { brand_id: undefined })}
+            href={buildShopHref(params, { brand_id: undefined }, base)}
             className="brand-filter__clear"
           >
             {t("shop.allBrands")}
@@ -42,7 +44,7 @@ export default async function BrandFilter({
               // Clicking the selected brand again clears it
               href={buildShopHref(params, {
                 brand_id: active ? undefined : brand.id,
-              })}
+              }, base)}
               className={`brand-filter__item${active ? " brand-filter__item--active" : ""}`}
               aria-current={active ? "true" : undefined}
               title={brand.name}

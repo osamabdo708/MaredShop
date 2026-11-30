@@ -1,7 +1,12 @@
+import CrumbsStrip from "@/components/CrumbsStrip";
+import Breadcrumb from "@/components/Breadcrumb";
+import StoreInfoCard from "@/components/store/StoreInfoCard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getOffers, getProduct, getRelatedProducts, getStore, type Offer } from "@/lib/api";
+import { getOffers, getProduct, getRelatedProducts, type Offer } from "@/lib/api";
+import { loadStore } from "@/lib/store-page";
+import { productPath, storePath } from "@/lib/paths";
 import { resolveMedia } from "@/lib/media";
 import {
   isOfferRunning,
@@ -12,8 +17,6 @@ import {
 } from "@/lib/offers";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { buildShopHref } from "@/lib/shop-href";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import MediaView from "@/components/MediaView";
 import SafeImage from "@/components/SafeImage";
 import Stars from "@/components/Stars";
@@ -22,18 +25,17 @@ import ProductShare from "@/components/product/ProductShare";
 import ProductDescription from "@/components/product/ProductDescription";
 import ProductReviews from "@/components/product/ProductReviews";
 import ProductSection from "@/components/home/ProductSection";
-import StoreFeatures from "@/components/StoreFeatures";
-import { SITE_URL, siteUrl } from "@/lib/site";
+import { siteUrl } from "@/lib/site";
 import JsonLd from "@/components/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
-type Params = Promise<{ slug: string }>;
+type Params = Promise<{ store: string; slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const { slug } = await params;
-  const [store, product, locale, t] = await Promise.all([
-    getStore(),
-    getProduct(slug),
+  const { store: storeSlug, slug } = await params;
+  const store = await loadStore(storeSlug);
+  const [product, locale, t] = await Promise.all([
+    getProduct(store.slug, decodeURIComponent(slug)),
     getLocale(),
     getT(),
   ]);
@@ -45,9 +47,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return pageMetadata({
     store,
     locale,
-    title: product.seo.title ?? product.name,
     description: product.seo.description ?? product.description ?? fallback,
-    path: `/product/${product.slug}`,
+    title: `${product.seo.title ?? product.name} — ${store.name}`,
+    path: productPath(store.slug, product.slug),
     images: [product.image_url, ...product.gallery_images],
     imageAlt: product.name,
     price: {
@@ -61,29 +63,32 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function ProductPage({ params }: { params: Params }) {
-  const { slug } = await params;
-  const [store, product, t] = await Promise.all([getStore(), getProduct(slug), getT()]);
+  const { store: storeSlug, slug } = await params;
+  const store = await loadStore(storeSlug);
+  const s = store.slug;
+  const base = storePath(s);
+  const [product, t] = await Promise.all([getProduct(s, decodeURIComponent(slug)), getT()]);
   if (!product) notFound();
 
   const [related, offers] = await Promise.all([
-    getRelatedProducts(product).catch((err) => {
+    getRelatedProducts(s, product).catch((err) => {
       console.error(err);
       return [];
     }),
-    getOffers()
+    getOffers(s)
       .then((o) => o.items)
       .catch(() => [] as Offer[]),
   ]);
   // Running offers this product is part of
   const productOffers = offers.filter((o) => isOfferRunning(o) && offerIncludes(o, product));
 
-  const brandHref = product.brand ? buildShopHref({}, { brand_id: product.brand.id }) : null;
+  const brandHref = product.brand ? buildShopHref({}, { brand_id: product.brand.id }, base) : null;
   const categoryHref = product.category
-    ? buildShopHref({}, { category_id: product.category.id })
+    ? buildShopHref({}, { category_id: product.category.id }, base)
     : null;
 
   // Structured data so search engines can show price, stock and rating
-  const productUrl = siteUrl(`/product/${product.slug}`);
+  const productUrl = siteUrl(productPath(s, product.slug));
   const availability = product.in_stock
     ? "https://schema.org/InStock"
     : "https://schema.org/OutOfStock";
@@ -108,6 +113,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             offerCount: product.variants.length || undefined,
             availability,
             url: productUrl,
+            seller: { "@type": "OnlineStore", name: store.name, url: siteUrl(base) },
           }
         : {
             "@type": "Offer",
@@ -119,7 +125,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             availability,
             itemCondition: "https://schema.org/NewCondition",
             url: productUrl,
-            seller: { "@type": "OnlineStore", name: store.name, url: SITE_URL },
+            seller: { "@type": "OnlineStore", name: store.name, url: siteUrl(base) },
           },
     aggregateRating:
       product.rating.count > 0
@@ -142,38 +148,23 @@ export default async function ProductPage({ params }: { params: Params }) {
       : undefined,
   };
 
-  const breadcrumb = breadcrumbJsonLd([
-    [t("nav.home"), "/"],
-    [t("nav.shop"), "/shop"],
-    ...(product.category && categoryHref
-      ? [[product.category.name, categoryHref] as [string, string]]
-      : []),
-    [product.name, `/product/${product.slug}`],
-  ]);
-
   return (
     <>
-      <Header store={store} variant="solid" />
-
       <main className="product-page">
-        <JsonLd data={[jsonLd, breadcrumb]} />
+        <JsonLd data={jsonLd} />
+
+        <CrumbsStrip
+          items={[
+            { label: t("nav.stores"), href: "/stores" },
+            { label: store.name, href: base },
+            product.category && categoryHref
+            ? { label: product.category.name, href: categoryHref }
+            : { label: t("nav.storeProducts"), href: buildShopHref({}, {}, base) },
+            { label: product.name },
+          ]}
+        />
 
         <div className="container">
-          <nav className="breadcrumb" aria-label={t("nav.breadcrumb")}>
-            <Link href="/">{t("nav.home")}</Link>
-            <span aria-hidden>‹</span>
-            <Link href="/shop">{t("nav.shop")}</Link>
-            {product.category && categoryHref && (
-              <>
-                <span aria-hidden>‹</span>
-                <Link href={categoryHref}>{product.category.name}</Link>
-              </>
-            )}
-            <span aria-hidden>‹</span>
-            <span className="breadcrumb__current" dir="auto">
-              {product.name}
-            </span>
-          </nav>
 
           <ProductView
             product={product}
@@ -211,7 +202,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                     ({t("product.reviewsCount", { n: product.rating.count })})
                   </span>
                 </a>
-                <ProductShare name={product.name} storeName={store.name} slug={product.slug} />
+                <ProductShare name={product.name} storeName={store.name} path={productPath(s, product.slug)} />
               </div>
             }
             details={
@@ -223,7 +214,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                       {productOffers.map((offer) => {
                         const offerMedia = resolveMedia(offer);
                         return (
-                        <Link key={offer.id} href={offerHref(offer)} className="pdp-offer">
+                        <Link key={offer.id} href={offerHref(offer, s)} className="pdp-offer">
                           <span className="pdp-offer__media">
                             {offerMedia ? (
                               <MediaView
@@ -273,8 +264,8 @@ export default async function ProductPage({ params }: { params: Params }) {
             }
           />
 
-          <div className="features-wrap">
-            <StoreFeatures store={store} />
+          <div className="pdp-seller">
+            <StoreInfoCard store={store} />
           </div>
 
           <ProductReviews product={product} />
@@ -286,14 +277,12 @@ export default async function ProductPage({ params }: { params: Params }) {
             [product.brand?.name, product.category?.name].filter(Boolean).join(" · ") ||
             undefined
           }
-          href={brandHref ?? categoryHref ?? "/shop"}
+          href={brandHref ?? categoryHref ?? buildShopHref({}, {}, base)}
           products={related}
-          store={store}
+          base={base}
           tinted
         />
       </main>
-
-      <Footer store={store} />
     </>
   );
 }

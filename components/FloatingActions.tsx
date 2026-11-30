@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { BagIcon, TelegramIcon, WhatsAppIcon } from "./icons";
 import { useCart } from "./cart/CartProvider";
 import { useI18n } from "./I18nProvider";
@@ -7,10 +8,20 @@ import { useI18n } from "./I18nProvider";
 type Channels = { whatsapp: string | null; telegram: string | null };
 
 // Floating cart / WhatsApp / Telegram buttons on every page
-export default function FloatingActions({ channels }: { channels: Channels }) {
+// The marketplace copy (no channels) steps aside on store pages, where the
+// store layout renders its own copy with the store's WhatsApp / Telegram.
+export default function FloatingActions({
+  channels = { whatsapp: null, telegram: null },
+  marketplace = false,
+}: {
+  channels?: Channels;
+  marketplace?: boolean;
+}) {
   const { count, openCart, isOpen } = useCart();
   const { t } = useI18n();
+  const pathname = usePathname();
   if (isOpen) return null;
+  if (marketplace && pathname.startsWith("/store/")) return null;
 
   return (
     <div className="fab">

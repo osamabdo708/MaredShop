@@ -1,55 +1,40 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
-import { getOffers, getProducts } from "@/lib/api";
-import { offerHref } from "@/lib/offers";
+import { getCatalog } from "@/lib/api";
+import { productPath } from "@/lib/paths";
 import { getT } from "@/lib/i18n/server";
 
-const LATEST_COUNT = 6;
+const LATEST_COUNT = 8;
 const SECONDS_PER_ITEM = 6;
 
 type Item = { key: string; content: ReactNode; href?: string };
 
-// Scrolling announcement bar: latest offers first, then the newest products
+// Scrolling announcement bar: the newest products from every store
 export default async function Ticker() {
-  const [latest, offers, t] = await Promise.all([
-    getProducts({ sort: "newest", limit: LATEST_COUNT }).catch(() => null),
-    getOffers().catch(() => null),
+  const [latest, t] = await Promise.all([
+    getCatalog({ sort: "newest", limit: LATEST_COUNT }).catch(() => null),
     getT(),
   ]);
 
-  const items: Item[] = [];
-
-  const latestOffers = [...(offers?.items ?? [])].sort(
-    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
-  );
-  for (const offer of latestOffers) {
-    items.push({
-      key: `offer-${offer.id}`,
-      href: offerHref(offer),
-      content: (
-        <>
-          <strong>{t("ticker.offer")}</strong> {offer.name}
-        </>
-      ),
-    });
-  }
+  const items: Item[] = [
+    { key: "welcome", content: <strong>{t("ticker.welcome")}</strong>, href: "/stores" },
+  ];
 
   for (const product of latest?.items ?? []) {
     items.push({
       key: `product-${product.id}`,
-      href: `/product/${product.slug}`,
+      href: productPath(product.store.slug, product.slug),
       content: (
         <>
           <strong>{t("ticker.new")}</strong> <span dir="auto">{product.name}</span>
+          <span className="ticker__store"> · {product.store.name}</span>
         </>
       ),
     });
   }
 
-  if (items.length === 0) return null;
-
   const style = {
-    "--ticker-duration": `${items.length * SECONDS_PER_ITEM}s`,
+    "--ticker-duration": `${Math.max(items.length, 3) * SECONDS_PER_ITEM}s`,
   } as CSSProperties;
 
   const renderItems = (copy: "a" | "b") =>

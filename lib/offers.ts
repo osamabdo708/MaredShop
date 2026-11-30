@@ -11,6 +11,7 @@ import type {
 } from "./api";
 import { formatPrice } from "./format";
 import { siteUrl } from "./site";
+import { offerPath } from "./paths";
 import type { Translate } from "./i18n/messages";
 
 function asItems(value: OfferItem[] | undefined | null): OfferItem[] {
@@ -279,8 +280,8 @@ export function bundleOriginalTotal(offer: Offer, products: Product[]): number |
   return total > view.bundlePrice ? total : null;
 }
 
-export function offerHref(offer: Offer) {
-  return `/offers/${offer.id}`;
+export function offerHref(offer: Offer, storeSlug: string) {
+  return offerPath(storeSlug, offer.id);
 }
 
 export function offerListedIds(offer: Offer) {
@@ -326,6 +327,6 @@ export function offerIncludes(offer: Offer, product: Pick<Product, "id" | "categ
   );
 }
 
-export function offerOrderText(offer: Offer) {
-  return `مرحباً، أرغب بطلب العرض: ${offer.name}\n${siteUrl(offerHref(offer))}`;
+export function offerOrderText(offer: Offer, storeSlug: string) {
+  return `مرحباً، أرغب بطلب العرض: ${offer.name}\n${siteUrl(offerHref(offer, storeSlug))}`;
 }
